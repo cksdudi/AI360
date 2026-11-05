@@ -1,0 +1,4 @@
+.vscode/
+sync-gitlab.bat
+register-auto-sync.bat
+sync.log
