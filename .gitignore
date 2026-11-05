@@ -1,4 +1,6 @@
 .vscode/
 sync-gitlab.bat
 register-auto-sync.bat
+setup-gitlab-login.bat
 sync.log
+제출서류/

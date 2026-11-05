@@ -71,6 +71,12 @@
       case 'admin-analytics':
         window.AI360AdminExtraViews.renderAdminExtraMenu(menuId, container);
         break;
+      case 'admin-instructors':
+      case 'admin-ai-report':
+      case 'admin-esaram':
+      case 'admin-ai-settings':
+        window.AI360AIViews.renderAdminAIMenu(menuId, container);
+        break;
       case 'admin-dashboard':
       default:
         renderAdminDashboard(container);
@@ -665,6 +671,8 @@
           <button class="btn btn-outline btn-sm" data-sim-qr="satisfaction">📱 만족도 QR 응답 시뮬레이션</button>
         </div>
 
+        ${summary.satList.length > 0 ? window.AI360AIViews.satisfactionPanelHTML(summary) : ''}
+
         ${summary.satList.length === 0 ? `<div class="empty-hint">아직 수집된 만족도 응답이 없습니다. 우측 상단 [만족도 QR 응답 시뮬레이션]으로 테스트해 보세요.</div>` : `
           <div class="sat-bars-box mb-16">
             ${summary.satItemAvgs.map((it) => `
@@ -702,6 +710,7 @@
           <p class="text-muted">출석·수료율 및 만족도 결과가 자동 삽입되며, 현장 사진 업로드 시 A4 보고서에 즉시 배치됩니다.</p>
         </div>
         <div class="btn-row">
+          <button id="btn-ai-report-draft" class="btn btn-ai">🤖 AI 초안 작성</button>
           <button id="btn-save-report" class="btn btn-outline">💾 문구·사진 저장</button>
           <button id="btn-complete-report" class="btn btn-accent">✓ 결과보고 완료 확정</button>
           <button id="btn-print-report" class="btn btn-primary">🖨️ 결과보고서 A4 인쇄 / PDF</button>
@@ -989,6 +998,12 @@
       if (res.ok) {
         Store.setActiveMenu('admin-courses');
       }
+    });
+
+    // 생성형 AI 연동 (만족도 의견 요약 · 결과보고서 초안)
+    window.AI360AIViews.bindSatisfactionPanel(container, summary);
+    container.querySelector('#btn-ai-report-draft')?.addEventListener('click', () => {
+      window.AI360AIViews.draftReport(container, summary);
     });
 
     container.querySelectorAll('[data-ws-tab]').forEach((t) => {

@@ -35,9 +35,13 @@
       case 'student-growth':
         renderStudentGrowth(profile, container);
         break;
+      case 'student-ai-coach':
+        window.AI360AIViews.renderStudentCoach(profile, container);
+        break;
       case 'student-dashboard':
       default:
         renderStudentDashboard(profile, container);
+        window.AI360AIViews.injectStudentCoachBanner(container, profile);
         break;
     }
   }

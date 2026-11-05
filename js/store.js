@@ -5,8 +5,8 @@
 (function () {
   'use strict';
 
-  const DB_KEY = 'AI360_DEMO_DB_V3_1';
-  const SESSION_KEY = 'AI360_DEMO_SESSION_V3_1';
+  const DB_KEY = 'AI360_DEMO_DB_V4_0';
+  const SESSION_KEY = 'AI360_DEMO_SESSION_V4_0';
 
   const {
     ASSESSMENT_ITEMS,
@@ -1151,8 +1151,17 @@
 
   init();
 
+  // 전체 기관 통계 (기관장 1페이지 보고서·AI 보고 비서 공용)
+  function getWholeStats() {
+    return computeUnitAnalytics({});
+  }
+
   window.AI360Store = {
     ROLE_META,
+    saveDB,
+    nowStr,
+    addAuditLog,
+    getWholeStats,
     subscribe,
     getDB,
     getSession,
