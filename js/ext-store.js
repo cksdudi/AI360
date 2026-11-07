@@ -347,6 +347,17 @@
     return rec;
   }
 
+  // 섭외 요청·확정 안내 등 발송 이력 기록 (시연: 실제 발송 대신 기록)
+  function logRecruitMessage(id, msg) {
+    const db = Store.getDB();
+    const rec = db.recruitments.find((r) => r.id === id);
+    if (!rec) return;
+    if (!Array.isArray(rec.messages)) rec.messages = [];
+    rec.messages.push(Object.assign({ at: Store.nowStr() }, msg));
+    Store.addAuditLog(`강사 ${msg.kind} ${msg.channel} 발송`, `${rec.courseTitle} → ${msg.to}`);
+    Store.saveDB(true);
+  }
+
   function cancelRecruitment(id) {
     const db = Store.getDB();
     db.recruitments = db.recruitments.filter((r) => r.id !== id);
@@ -457,6 +468,37 @@
     return { count: compIds.length, hours: Math.round(hours * 10) / 10 };
   }
 
+  // 상시학습 등록 자동 안내 — 수료자 본인 알림함으로 과정별 1건씩 발송
+  function notifyLearningRegistered(compIds) {
+    const db = Store.getDB();
+    const byCourse = {};
+    compIds.forEach((id) => {
+      const c = db.completions.find((x) => x.id === id);
+      if (c) (byCourse[c.courseId] = byCourse[c.courseId] || []).push(c.employeeId);
+    });
+    const people = new Set();
+    if (!Array.isArray(db.esaram.noticeLog)) db.esaram.noticeLog = [];
+    Object.entries(byCourse).forEach(([courseId, emps]) => {
+      const course = db.courses.find((x) => x.id === courseId);
+      emps.forEach((e) => people.add(e));
+      db.notices.unshift({
+        id: `NTC-LRN-${courseId}-${Date.now()}`,
+        type: 'learning',
+        courseId,
+        employeeIds: emps,
+        title: `[상시학습] 「${course ? course.title : courseId}」 ${course ? course.hours : ''}시간 등록 완료`,
+        body: 'AI 360 수료 실적이 e사람 상시학습에 자동 반영되었습니다. 별도로 입력하지 않으셔도 됩니다.',
+        targetType: null,
+        createdAt: Store.nowStr(),
+        readBy: []
+      });
+      db.esaram.noticeLog.unshift({ at: Store.nowStr(), course: course ? course.title : courseId, count: emps.length });
+    });
+    Store.addAuditLog('상시학습 등록 자동 안내', `수료자 ${people.size}명 알림함 발송`);
+    Store.saveDB(true);
+    return people.size;
+  }
+
   function syncEmployeesFromEsaram() {
     const db = Store.getDB();
     const now = Store.nowStr();
@@ -492,12 +534,14 @@
     createRecruitment,
     advanceRecruitment,
     cancelRecruitment,
+    logRecruitMessage,
     addInstructorEvaluation,
     addInstructor,
     getLearningStatus,
     getPendingTransfers,
     toEsaramRecord,
     transferToEsaram,
+    notifyLearningRegistered,
     syncEmployeesFromEsaram
   };
 })();

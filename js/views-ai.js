@@ -16,7 +16,14 @@
 
   // 화면 재렌더링 시에도 유지되는 상태 · AI 결과 캐시
   const state = {
-    insTab: 'recommend', // recommend | pipeline | pool
+    esTab: 'direct',
+    direct: null,
+    insTab: 'pool', // pool | pipeline  (강사추천 AI는 강사풀 안에서 열림)
+    recOpen: false,
+    poolSel: [],
+    insPage: 'recruit', // recruit(1. 강사섭외) | plan(2. 교육계획 수립)
+    recPick: null,
+    plan: { rctId: null, form: null, ai: null, text: '' },
     recForm: { topic: '바이브코딩', courseId: '', month: '12월', budget: 'ANY', keyword: '' },
     recResult: null,
     recAI: null,
@@ -37,9 +44,10 @@
   function renderAdminAIMenu(menuId, container) {
     ensure();
     switch (menuId) {
-      case 'admin-instructors': renderInstructors(container); break;
+      case 'admin-instructors': state.insPage = 'recruit'; if (!['pool', 'pipeline'].includes(state.insTab)) state.insTab = 'pool'; renderInstructors(container); break;
+      case 'edu-plan': state.insPage = 'plan'; renderInstructors(container); break;
       case 'admin-ai-report': renderAIReport(container); break;
-      case 'admin-esaram': renderEsaram(container); break;
+      case 'admin-esaram': renderEsaram(container); window.AI360V5.prependFlowNav(container, menuId); break;
       case 'admin-ai-settings': renderAISettings(container); break;
       default: renderInstructors(container);
     }
@@ -63,9 +71,18 @@
   }
 
   /* =========================================================================
-   * 7. 강사 섭외 · 관리
+   * 7. 강사 섭외 · 관리  — ① 강사풀  ② 강사추천 AI  ③ 섭외 진행현황  ④ 교육계획서 초안
    * ========================================================================= */
+  const INS_TABS = [
+    ['pool', '1. 강사풀'],
+    ['pipeline', '2. 섭외 진행현황']
+  ];
+  const DEPT_NAME = '정보관리담당관';
+  const TARGET_TYPES = ['전직원', '간부(과장급 이상)', '리더(팀장·서기관급)', '실무자(사무관·주무관)'];
+  const DEPT_CONTACT = '044-000-0000 (시연용)';
+
   function renderInstructors(container) {
+    if (state.insPage === 'plan') return renderPlanPage(container);
     const d = db();
     const pool = d.instructors || [];
     const shared = pool.filter((x) => x.sharedPool).length;
@@ -75,13 +92,14 @@
     const s2 = d.satisfaction_responses.length
       ? (d.satisfaction_responses.reduce((a, s) => a + s.scores.S2, 0) / d.satisfaction_responses.length).toFixed(2)
       : '-';
+    const counts = { pool: pool.length, recommend: '', pipeline: inProg, plan: '' };
 
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">교육 담당자 핵심 업무 · AI</span>
-          <h1 class="page-title">강사 섭외 · 관리</h1>
-          <p class="page-desc">교육 주제만 입력하면 AI가 강사풀에서 후보를 골라 <strong>추천 근거</strong>와 함께 제시하고, 섭외 요청문 작성 → 확정 → 강의 후 평가까지 한 화면에서 관리합니다.</p>
+          <span class="section-eyebrow">교육관리 1단계 · AI</span>
+          <h1 class="page-title">강사섭외</h1>
+          <p class="page-desc">강사 선택 → 섭외 요청 → 수락 → 확정 → 「2. 교육계획」</p>
         </div>
         <div class="head-actions">${aiModeChip()}</div>
       </div>
@@ -94,12 +112,10 @@
       </div>
 
       <div class="ws-tabs-bar">
-        <button class="ws-tab ${state.insTab === 'recommend' ? 'active' : ''}" data-ins-tab="recommend">① AI 강사 추천</button>
-        <button class="ws-tab ${state.insTab === 'pipeline' ? 'active' : ''}" data-ins-tab="pipeline">② 섭외 진행 현황 (${inProg})</button>
-        <button class="ws-tab ${state.insTab === 'pool' ? 'active' : ''}" data-ins-tab="pool">③ 강사풀 · 강의 평가 (${pool.length})</button>
+        ${INS_TABS.map(([k, l]) => `<button class="ws-tab ${state.insTab === k ? 'active' : ''}" data-ins-tab="${k}">${l}${counts[k] !== '' ? ` (${counts[k]})` : ''}</button>`).join('')}
       </div>
       <div class="card ws-tab-body" id="ins-tab-body">
-        ${state.insTab === 'recommend' ? recommendTabHTML() : state.insTab === 'pipeline' ? pipelineTabHTML() : poolTabHTML()}
+        ${state.insTab === 'pipeline' ? pipelineTabHTML() : poolTabHTML()}
       </div>
     `;
 
@@ -107,23 +123,167 @@
     container.querySelectorAll('[data-ins-tab]').forEach((b) =>
       b.addEventListener('click', () => { state.insTab = b.dataset.insTab; renderInstructors(container); })
     );
-    if (state.insTab === 'recommend') bindRecommend(container);
     if (state.insTab === 'pipeline') bindPipeline(container);
-    if (state.insTab === 'pool') bindPool(container);
+    else { bindPool(container); if (state.recOpen) bindRecommend(container); }
+    window.AI360V5.prependFlowNav(container, 'admin-instructors');
+  }
+
+  /* 교육관리 2단계 — 교육계획 수립 (섭외 확정 건 → AI 계획서 초안 → 과정 등록) */
+  function renderPlanPage(container) {
+    const d = db();
+    const recs = planRecs();
+    const waiting = recs.filter((r) => !r.courseId).length;
+    const linked = recs.filter((r) => r.courseId).length;
+    container.innerHTML = `
+      <div class="page-head">
+        <div>
+          <span class="section-eyebrow">교육관리 2단계 · AI</span>
+          <h1 class="page-title">교육계획</h1>
+          <p class="page-desc">섭외 건 선택 → AI 계획서 초안 → 교육 등록 → 「3. 수요조사」</p>
+        </div>
+        <div class="head-actions">${aiModeChip()}<button class="btn btn-outline" data-next-stage="admin-instructors">← 1. 강사섭외</button></div>
+      </div>
+      <div class="kpi-grid kpi-grid-3 mb-16">
+        <div class="kpi-card"><div class="kpi-label">수락·확정된 섭외</div><div class="kpi-value">${recs.length}<small>건</small></div></div>
+        <div class="kpi-card highlight"><div class="kpi-label">계획 대기</div><div class="kpi-value">${waiting}<small>건</small></div></div>
+        <div class="kpi-card"><div class="kpi-label">교육 등록 완료</div><div class="kpi-value">${linked}<small>건</small></div></div>
+      </div>
+      <div class="card ws-tab-body" id="ins-tab-body">${planTabHTML()}</div>
+    `;
+    bindCommon(container);
+    bindPlan(container);
+    container.querySelectorAll('.page-head [data-next-stage]').forEach((b) => b.addEventListener('click', () => Store.setActiveMenu(b.dataset.nextStage)));
+    window.AI360V5.prependFlowNav(container, 'edu-plan');
+  }
+
+  // 교육계획 대상: 수락 이상 단계의 섭외 건
+  function planRecs() {
+    return (db().recruitments || []).filter((r) => Ext.RECRUIT_STAGES.indexOf(r.stage) >= 2);
   }
 
   function openCoursesForLink() {
     return db().courses.filter((c) => ['등록', '안내', '신청 중', '신청 마감'].includes(c.status));
   }
 
+  // 강사 만족도 점수 (본 기관 S2 우선, 없으면 범정부 공유 평가)
+  function satScoreOf(ins, st) {
+    if (st.satCount) return { v: st.s2Avg, src: '본 기관 수강생 평가' };
+    if (ins.external) return { v: ins.external.rating, src: `범정부 공유 평가(${ins.external.orgs}개 기관)` };
+    return null;
+  }
+
+  function starsView(v) {
+    const n = Math.round(v);
+    return `<span class="star-view" title="${v.toFixed(2)}점">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`;
+  }
+
+  /* ---------------- 1. 강사풀 ---------------- */
+  function poolTabHTML() {
+    const pool = db().instructors || [];
+    return `
+      <div class="card-header">
+        <div>
+          <h3>강사풀</h3>
+          <p class="text-muted">체크 후 [선택] → 섭외 진행현황(섭외 요청)으로 등록 · 잘 모르면 🤖 강사추천 AI</p>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-outline" id="btn-dl-pool">📥 엑셀</button>
+          <button class="btn btn-outline" id="btn-add-ins">+ 강사 등록</button>
+          <button class="btn ${state.recOpen ? 'btn-outline' : 'btn-ai'}" id="btn-goto-rec">${state.recOpen ? '✕ 추천 닫기' : '🤖 강사추천 AI'}</button>
+        </div>
+      </div>
+      ${state.recOpen ? `<div class="rec-panel mb-16">${recommendTabHTML()}</div>` : ''}
+      <div class="pool-select-bar ${state.poolSel.length ? 'on' : ''}">
+        <span id="pool-sel-label">${state.poolSel.length ? `<strong>${state.poolSel.length}명</strong> 선택됨` : '섭외할 강사를 체크하세요'}</span>
+        <button class="btn btn-primary" id="btn-pool-select" ${state.poolSel.length ? '' : 'disabled'}>선택</button>
+      </div>
+      <div class="table-wrap" style="max-height:540px;overflow:auto">
+        <table class="data-table">
+          <thead><tr><th class="chk-col"></th><th>강사</th><th>소속 / 직함</th><th>강의 분야</th><th>본 기관 출강</th><th>강사 만족도(S2)</th><th>담당자 평가</th><th>재초빙</th><th>공유 평가</th><th></th></tr></thead>
+          <tbody>
+            ${pool.map((ins) => {
+              const st = Ext.getInstructorStats(ins);
+              return `<tr class="${state.poolSel.includes(ins.id) ? 'row-picked' : ''}">
+                <td class="chk-col"><input type="checkbox" class="pool-chk" value="${esc(ins.id)}" ${state.poolSel.includes(ins.id) ? 'checked' : ''}></td>
+                <td><strong>${esc(ins.name)}</strong>${ins.sharedPool ? ' <span class="shared-tag">공유</span>' : ''}</td>
+                <td>${esc(ins.org)}<br><small class="text-muted">${esc(ins.title)}</small></td>
+                <td>${ins.topics.map((t) => `<span class="topic-chip-xs">${esc(t)}</span>`).join(' ')}</td>
+                <td class="text-center">${st.courses.length}회</td>
+                <td class="text-center">${st.satCount ? st.s2Avg.toFixed(2) : '-'}</td>
+                <td class="text-center">${st.evalAvg ? st.evalAvg.toFixed(2) : '-'}</td>
+                <td class="text-center">${st.rehireRate === null ? '-' : Math.round(st.rehireRate * 100) + '%'}</td>
+                <td class="text-center">${ins.external ? `${ins.external.rating.toFixed(2)} <small>(${ins.external.orgs}기관)</small>` : '-'}</td>
+                <td><button class="btn btn-xs btn-outline" data-ins-detail="${esc(ins.id)}">상세</button></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function bindPool(container) {
+    container.querySelectorAll('[data-ins-detail]').forEach((b) => b.addEventListener('click', () => openInstructorDetail(b.dataset.insDetail)));
+    container.querySelector('#btn-goto-rec')?.addEventListener('click', () => { state.recOpen = !state.recOpen; renderInstructors(container); });
+    container.querySelectorAll('.pool-chk').forEach((cb) => cb.addEventListener('change', () => {
+      state.poolSel = [...container.querySelectorAll('.pool-chk:checked')].map((x) => x.value);
+      cb.closest('tr').classList.toggle('row-picked', cb.checked);
+      const bar = container.querySelector('.pool-select-bar');
+      bar.classList.toggle('on', state.poolSel.length > 0);
+      container.querySelector('#pool-sel-label').innerHTML = state.poolSel.length ? `<strong>${state.poolSel.length}명</strong> 선택됨` : '섭외할 강사를 체크하세요';
+      container.querySelector('#btn-pool-select').disabled = !state.poolSel.length;
+    }));
+    container.querySelector('#btn-pool-select')?.addEventListener('click', () => openSelectInstructors(state.poolSel, container));
+    container.querySelector('#btn-dl-pool')?.addEventListener('click', () => {
+      const rows = [['강사ID', '성명', '소속', '직함', '강의분야', '강의방식', '지역', '본기관출강', '강사만족도S2', '담당자평가', '재초빙의향', '공유평가']];
+      db().instructors.forEach((ins) => {
+        const st = Ext.getInstructorStats(ins);
+        rows.push([ins.id, ins.name, ins.org, ins.title, ins.topics.join(', '), ins.style, ins.region, st.courses.length, st.s2Avg || '', st.evalAvg || '', st.rehireRate === null ? '' : Math.round(st.rehireRate * 100) + '%', ins.external ? ins.external.rating : '']);
+      });
+      downloadExcel(`AI360_강사풀_${new Date().toISOString().slice(0, 10)}.xlsx`, '강사풀', rows);
+    });
+    container.querySelector('#btn-add-ins')?.addEventListener('click', () => {
+      const modal = window.AI360App.openModal(`
+        <div class="modal-header"><h3>+ 강사 등록</h3><button class="modal-close-btn" data-close-modal>✕</button></div>
+        <div class="modal-body">
+          <div class="form-grid-2">
+            <label><span class="form-label">성명 *</span><input id="ni-name" class="form-input"></label>
+            <label><span class="form-label">소속 *</span><input id="ni-org" class="form-input"></label>
+            <label><span class="form-label">직함</span><input id="ni-title" class="form-input"></label>
+            <label><span class="form-label">이메일</span><input id="ni-email" class="form-input" placeholder="name@example.com"></label>
+          </div>
+          <span class="form-label mt-8">강의 분야 (복수 선택, 첫 선택이 주 전공)</span>
+          <div class="btn-row mb-10">${TOPICS.map((t) => `<label class="target-check-pill"><input type="checkbox" value="${esc(t)}" class="ni-topic"> ${esc(t)}</label>`).join('')}</div>
+          <label><span class="form-label">주요 경력</span><textarea id="ni-career" rows="2" class="form-textarea"></textarea></label>
+        </div>
+        <div class="modal-footer-bar"><button class="btn btn-primary" id="ni-save">등록</button></div>
+      `, 'modal-lg');
+      modal.querySelector('#ni-save').addEventListener('click', () => {
+        const name = modal.querySelector('#ni-name').value.trim();
+        const org = modal.querySelector('#ni-org').value.trim();
+        if (!name || !org) { showToast('성명과 소속을 입력하세요.', 'warning'); return; }
+        Ext.addInstructor({
+          name, org,
+          title: modal.querySelector('#ni-title').value.trim(),
+          email: modal.querySelector('#ni-email').value.trim() || '-',
+          topics: [...modal.querySelectorAll('.ni-topic:checked')].map((x) => x.value),
+          career: modal.querySelector('#ni-career').value.trim()
+        });
+        window.AI360App.closeModal();
+        showToast(`${name} 강사가 강사풀에 등록되었습니다.`, 'success');
+      });
+    });
+  }
+
+  /* ---------------- 2. 강사추천 AI ---------------- */
   function recommendTabHTML() {
     const f = state.recForm;
     const courses = openCoursesForLink();
     return `
       <div class="card-header">
         <div>
-          <h3>교육 주제 → AI 강사 후보 추천</h3>
-          <p class="text-muted">점수(100점) = 주제 적합 40 + 강의 품질 30(본 기관 만족도·범정부 공유 평가) + 재초빙 신뢰 15 + 일정 가용 10 + 비용 5</p>
+          <h3>🤖 강사추천 AI</h3>
+          <p class="text-muted">조건 선택 → 실행 → 추천 순위에서 고르고 [선택]</p>
         </div>
       </div>
       <div class="rec-form-grid">
@@ -147,46 +307,40 @@
         <label class="col-span-2"><span class="form-label">요구 키워드 (선택)</span>
           <input id="rf-keyword" class="form-input" placeholder="예: 비개발자, 보고서, 제조현장" value="${esc(f.keyword)}">
         </label>
-        <div class="rec-form-btn"><button id="btn-run-recommend" class="btn btn-primary btn-lg btn-block">🤖 AI 강사 추천 실행</button></div>
+        <div class="rec-form-btn"><button id="btn-run-recommend" class="btn btn-primary btn-lg btn-block">🤖 AI 강사추천 실행</button></div>
       </div>
 
       ${state.recResult ? `
-        <div class="ins-rec-layout mt-16">
-          <div class="ins-rec-list">
-            ${state.recResult.map((r, i) => candidateCardHTML(r, i)).join('')}
+        <div class="mt-16">
+          <div class="sub-heading">🤖 AI 추천 의견</div>
+          <div id="rec-ai-mount">${state.recAI ? AI.resultPanelHTML(state.recAI) : AI.loadingHTML('AI 강사 추천 의견')}</div>
+        </div>
+        <div class="mt-16">
+          <div class="flex-between mb-6">
+            <div class="sub-heading mb-0">추천 순위</div>
+            <details class="score-rule"><summary>점수 산정 기준</summary>주제 적합 40 + 강의 품질 30(본 기관 만족도·범정부 공유 평가) + 재초빙 신뢰 15 + 일정 가용 10 + 비용 5</details>
           </div>
-          <div class="ins-rec-ai">
-            <div class="sub-heading">🤖 AI 추천 의견</div>
-            <div id="rec-ai-mount">${state.recAI ? AI.resultPanelHTML(state.recAI) : AI.loadingHTML('AI 강사 추천 사유')}</div>
+          <div class="rec-rank-list">
+            ${state.recResult.map((r, i) => rankRowHTML(r, i)).join('')}
+          </div>
+          <div class="rec-action-bar ${state.recPick ? '' : 'disabled'}" id="rec-action-bar">
+            <span id="rec-pick-label">${state.recPick ? `선택: <strong>${esc(Ext.getInstructorById(state.recPick).name)}</strong> 강사` : '순위에서 강사를 선택하세요'}</span>
+            <button class="btn btn-primary" id="btn-rec-select" ${state.recPick ? '' : 'disabled'}>선택</button>
           </div>
         </div>
-      ` : `<div class="empty-hint mt-16">조건을 고르고 [AI 강사 추천 실행]을 누르세요. 예) 주제 「바이브코딩」 · 12월 · 키워드 "비개발자"</div>`}
+      ` : `<div class="empty-hint mt-16">조건을 고르고 [AI 강사추천 실행]을 누르세요. 예) 주제 「바이브코딩」 · 12월 · 키워드 "비개발자"</div>`}
     `;
   }
 
-  function candidateCardHTML(r, i) {
-    const b = r.breakdown;
-    const seg = (v, max, cls, lbl) => `<span class="score-seg ${cls}" style="width:${v}%" title="${lbl} ${v}/${max}"></span>`;
+  function rankRowHTML(r, i) {
+    const sat = satScoreOf(r.ins, r.stats);
     return `
-      <div class="ins-card ${i === 0 ? 'top' : ''}">
-        <div class="ins-card-top">
-          <div class="ins-rank">${i + 1}</div>
-          <div class="ins-id">
-            <div class="ins-name">${esc(r.ins.name)} <span>${esc(r.ins.title)}</span> ${r.ins.sharedPool ? '<span class="shared-tag">범정부 공유풀</span>' : ''}</div>
-            <div class="ins-org">${esc(r.ins.org)} · ${esc(r.ins.style)} · ${esc(r.ins.region)} · 강사료 ${esc(r.ins.feeGrade)}등급</div>
-          </div>
-          <div class="ins-total"><strong>${r.total}</strong><small>점</small></div>
-        </div>
-        <div class="score-bar">
-          ${seg(b.topic, 40, 's-topic', '주제 적합')}${seg(b.quality, 30, 's-quality', '강의 품질')}${seg(b.trust, 15, 's-trust', '재초빙 신뢰')}${seg(b.avail, 10, 's-avail', '일정 가용')}${seg(b.cost, 5, 's-cost', '비용')}
-        </div>
-        <div class="score-legend">주제 ${b.topic} · 품질 ${b.quality} · 신뢰 ${b.trust} · 일정 ${b.avail} · 비용 ${b.cost}</div>
-        <ul class="ins-evidence">${r.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>
-        <div class="btn-row">
-          <button class="btn btn-sm btn-primary" data-recruit="${esc(r.ins.id)}">✉️ 섭외 요청문 AI 작성</button>
-          <button class="btn btn-sm btn-outline" data-ins-detail="${esc(r.ins.id)}">강의 이력·평가 보기</button>
-        </div>
-      </div>
+      <label class="rank-row ${state.recPick === r.ins.id ? 'picked' : ''}">
+        <input type="radio" name="rec-pick" value="${esc(r.ins.id)}" ${state.recPick === r.ins.id ? 'checked' : ''}>
+        <span class="rank-no">${i + 1}</span>
+        <span class="rank-name"><strong>${esc(r.ins.name)}</strong> <small>${esc(r.ins.title)} · ${esc(r.ins.org)}</small>${r.ins.sharedPool ? ' <span class="shared-tag">공유</span>' : ''}</span>
+        <span class="rank-sat">${sat ? `${starsView(sat.v)} <strong>${sat.v.toFixed(2)}</strong><small> / 5 · ${esc(sat.src)}</small>` : '<small class="text-muted">평가 이력 없음</small>'}</span>
+      </label>
     `;
   }
 
@@ -208,6 +362,7 @@
       readForm();
       state.recResult = Ext.recommendInstructors(state.recForm);
       state.recAI = null;
+      state.recPick = null;
       renderInstructors(container);
       const mount = container.querySelector('#rec-ai-mount');
       const ctx = {
@@ -223,160 +378,386 @@
       };
       state.recAI = await AI.runInto(mount, 'instructor_rationale', ctx);
     });
-    container.querySelectorAll('[data-recruit]').forEach((b) =>
-      b.addEventListener('click', () => openRecruitModal(b.dataset.recruit, container))
-    );
-    container.querySelectorAll('[data-ins-detail]').forEach((b) =>
-      b.addEventListener('click', () => openInstructorDetail(b.dataset.insDetail))
-    );
+    container.querySelectorAll('input[name="rec-pick"]').forEach((rb) => rb.addEventListener('change', () => {
+      state.recPick = rb.value;
+      container.querySelectorAll('.rank-row').forEach((row) => row.classList.toggle('picked', row.querySelector('input').checked));
+      const bar = container.querySelector('#rec-action-bar');
+      bar.classList.remove('disabled');
+      bar.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      container.querySelector('#rec-pick-label').innerHTML = `선택: <strong>${esc(Ext.getInstructorById(rb.value).name)}</strong> 강사`;
+    }));
+    container.querySelector('#btn-rec-select')?.addEventListener('click', () => openSelectInstructors([state.recPick], container));
   }
 
-  async function openRecruitModal(insId, container) {
-    const ins = Ext.getInstructorById(insId);
+  // [선택] — 강사풀 체크 또는 AI 추천에서 고른 강사를 '섭외 요청' 단계로 섭외 진행현황에 등록
+  function openSelectInstructors(ids, container) {
+    ids = (ids || []).filter(Boolean);
+    if (!ids.length) { showToast('강사를 먼저 선택하세요.', 'warning'); return; }
     const f = state.recForm;
     const course = f.courseId ? db().courses.find((c) => c.id === f.courseId) : null;
-    const courseTitle = course ? course.title : `(가칭) ${f.topic} 실무 과정`;
-    const rec = (state.recResult || []).find((r) => r.ins.id === insId);
-    const html = `
-      <div class="modal-header">
-        <h3>✉️ 강사 섭외 요청 — ${esc(ins.name)} ${esc(ins.title)}</h3>
-        <button class="modal-close-btn" data-close-modal>✕</button>
-      </div>
+    const first = Ext.getInstructorById(ids[0]);
+    const topic = course ? course.topic : (state.recOpen && state.recResult ? f.topic : (first.topics[0] || f.topic));
+    const date = course ? course.date : (f.month === '1월' ? '2027-01-14' : f.month === '11월' ? '2026-11-27' : '2026-12-16');
+    const modal = window.AI360App.openModal(`
+      <div class="modal-header"><h3>강사 선택 → 섭외 요청</h3><button class="modal-close-btn" data-close-modal>✕</button></div>
       <div class="modal-body">
-        <div class="form-grid-2 mb-10">
-          <label><span class="form-label">교육명</span><input id="rc-title" class="form-input" value="${esc(courseTitle)}"></label>
-          <label><span class="form-label">희망 일자</span><input id="rc-date" type="date" class="form-input" value="${esc(course ? course.date : (f.month === '1월' ? '2027-01-14' : f.month === '11월' ? '2026-11-27' : '2026-12-16'))}"></label>
+        <div class="sel-ins-chips mb-10">${ids.map((id) => { const x = Ext.getInstructorById(id); return `<span class="topic-chip">👤 ${esc(x.name)} <small>${esc(x.org)}</small></span>`; }).join(' ')}</div>
+        <div class="form-grid-2">
+          <label class="col-span-2"><span class="form-label">교육명 (가칭)</span><input id="si-title" class="form-input" value="${esc(course ? course.title : `(가칭) ${topic} 실무 과정`)}"></label>
+          <label><span class="form-label">교육 주제</span><select id="si-topic" class="form-select">${TOPICS.map((t) => `<option ${t === topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+          <label><span class="form-label">희망 일자</span><input id="si-date" type="date" class="form-input" value="${esc(date)}"></label>
         </div>
-        <div class="flex-between mb-6"><span class="form-label mb-0">🤖 AI 섭외 요청문 초안 (수정 가능)</span><span class="ai-meta">${esc(AI.modeLabel())}</span></div>
-        <textarea id="rc-letter" rows="16" class="form-textarea">AI가 초안을 작성하고 있습니다…</textarea>
-        <p class="text-muted mt-6">※ 시연 환경에서는 실제 메일을 발송하지 않습니다. [섭외 요청 등록] 시 섭외 진행 현황에 기록되고, 문구는 복사해 메일·공문에 사용할 수 있습니다.</p>
       </div>
-      <div class="modal-footer-bar">
-        <button class="btn btn-outline" id="rc-copy">📋 요청문 복사</button>
-        <button class="btn btn-primary" id="rc-submit">섭외 요청 등록</button>
-      </div>
-    `;
-    const modal = window.AI360App.openModal(html, 'modal-lg');
-    const ctx = {
-      instructorName: ins.name,
-      instructorTitle: ins.title,
-      instructorOrg: ins.org,
-      topic: f.topic,
-      courseTitle,
-      proposedDate: course ? `${course.date} ${course.startTime}~${course.endTime}` : modal.querySelector('#rc-date').value,
-      target: course ? (window.AI360Seed.formatTargetSummary(course)) : '산업통상부 및 소속기관 직원',
-      place: course ? course.place : '',
-      feeGrade: ins.feeGrade,
-      deptName: '정보관리담당관',
-      replyBy: '요청일로부터 5일 이내',
-      reasonShort: rec ? rec.evidence.slice(1, 2).join(', ') : '우수한 강의 평가'
-    };
-    const r = await AI.run('recruit_letter', ctx);
-    const ta = modal.querySelector('#rc-letter');
-    if (ta) ta.value = r.text;
-    modal.querySelector('#rc-copy')?.addEventListener('click', () => copyText(modal.querySelector('#rc-letter').value, '섭외 요청문이 복사되었습니다.'));
-    modal.querySelector('#rc-submit')?.addEventListener('click', () => {
-      Ext.createRecruitment({
-        topic: f.topic,
-        courseTitle: modal.querySelector('#rc-title').value,
-        courseId: course ? course.id : null,
-        instructorId: ins.id,
-        proposedDate: modal.querySelector('#rc-date').value,
-        message: modal.querySelector('#rc-letter').value
+      <div class="modal-footer-bar"><button class="btn btn-primary" id="si-ok">섭외 진행현황에 등록</button></div>
+    `);
+    modal.querySelector('#si-ok').addEventListener('click', () => {
+      const title = modal.querySelector('#si-title').value.trim() || `(가칭) ${modal.querySelector('#si-topic').value} 과정`;
+      ids.forEach((id) => {
+        const dup = db().recruitments.find((r) => r.instructorId === id && r.courseTitle === title && !['강의 완료', '평가 완료'].includes(r.stage));
+        if (!dup) Ext.createRecruitment({ topic: modal.querySelector('#si-topic').value, courseTitle: title, courseId: course ? course.id : null, instructorId: id, proposedDate: modal.querySelector('#si-date').value });
       });
       window.AI360App.closeModal();
-      state.insTab = 'pipeline';
-      showToast(`${ins.name} 강사 섭외 요청이 등록되었습니다.`, 'success');
+      state.poolSel = []; state.recPick = null; state.insTab = 'pipeline';
+      showToast(`${ids.length}명 → 섭외 진행현황 「섭외 요청」 단계로 등록되었습니다.`, 'success');
       Store.setActiveMenu('admin-instructors');
     });
   }
 
+  function recruitContext(ins, courseTitle, date, course) {
+    const rec = (state.recResult || []).find((r) => r.ins.id === ins.id);
+    return {
+      instructorName: ins.name,
+      instructorTitle: ins.title,
+      instructorOrg: ins.org,
+      topic: state.recForm.topic,
+      courseTitle,
+      proposedDate: course ? `${course.date} ${course.startTime}~${course.endTime}` : date,
+      target: course ? window.AI360Seed.formatTargetSummary(course) : '산업통상부 및 소속기관 직원',
+      place: course ? course.place : '',
+      feeGrade: ins.feeGrade,
+      deptName: DEPT_NAME,
+      contact: DEPT_CONTACT,
+      replyBy: '요청일로부터 5일 이내',
+      reasonShort: rec ? rec.evidence.slice(1, 2).join(', ') : '우수한 강의 평가'
+    };
+  }
+
+  // 공통 발송 모달 (메일·문자) — 시연 환경: 메일은 기본 메일 앱으로 열기 + 발송 기록, 문자는 문구 복사 + 발송 기록
+  function openSendModal(opts) {
+    const isMail = opts.channel === 'mail';
+    const CH = isMail ? '공직자 통합메일' : '행정망 메신저';
+    const modal = window.AI360App.openModal(`
+      <div class="modal-header">
+        <h3>${isMail ? '✉️' : '💬'} ${esc(opts.title)}</h3>
+        <button class="modal-close-btn" data-close-modal>✕</button>
+      </div>
+      <div class="modal-body">
+        ${opts.extraTop || ''}
+        <div class="form-grid-2 mb-10">
+          <label><span class="form-label">받는 사람</span><input id="sd-to" class="form-input" value="${esc(opts.to)}"></label>
+          ${isMail ? `<label><span class="form-label">제목</span><input id="sd-subject" class="form-input" value=""></label>` : `<label><span class="form-label">글자 수</span><input id="sd-len" class="form-input" value="" readonly></label>`}
+        </div>
+        <div class="flex-between mb-6"><span class="form-label mb-0">🤖 AI 작성 ${CH} 안내 문구 (수정 가능)</span><span class="ai-meta">${esc(AI.modeLabel())}</span></div>
+        <textarea id="sd-body" rows="${isMail ? 15 : 8}" class="form-textarea">AI가 작성하고 있습니다…</textarea>
+        <p class="text-muted mt-6">[복사]해서 ${CH}에 붙여 넣고 보낸 뒤 [발송 기록]을 누르세요. (시연: 실제 발송 없음)</p>
+      </div>
+      <div class="modal-footer-bar">
+        <button class="btn btn-outline" id="sd-copy">📋 복사</button>
+        <button class="btn btn-primary" id="sd-send">${isMail ? '✉️' : '💬'} 발송 기록</button>
+      </div>
+    `, 'modal-lg');
+    (async () => {
+      const r = await AI.run(opts.task, opts.ctx);
+      let text = r.text;
+      if (isMail) {
+        const m = text.match(/^제목\s*:\s*(.+)\n/);
+        modal.querySelector('#sd-subject').value = m ? m[1].trim() : opts.defaultSubject || '';
+        if (m) text = text.slice(m[0].length).replace(/^\n+/, '');
+      }
+      const ta = modal.querySelector('#sd-body');
+      ta.value = text;
+      const upd = () => { const l = modal.querySelector('#sd-len'); if (l) l.value = `${ta.value.length}자`; };
+      upd(); ta.addEventListener('input', upd);
+    })();
+    modal.querySelector('#sd-copy').addEventListener('click', () => copyText((isMail ? modal.querySelector('#sd-subject').value + '\n\n' : '') + modal.querySelector('#sd-body').value, '내용이 복사되었습니다.'));
+    modal.querySelector('#sd-mailto')?.addEventListener('click', () => {
+      const href = `mailto:${encodeURIComponent(modal.querySelector('#sd-to').value)}?subject=${encodeURIComponent(modal.querySelector('#sd-subject').value)}&body=${encodeURIComponent(modal.querySelector('#sd-body').value)}`;
+      window.location.href = href;
+    });
+    modal.querySelector('#sd-send').addEventListener('click', () => {
+      opts.onSend({
+        to: modal.querySelector('#sd-to').value,
+        subject: isMail ? modal.querySelector('#sd-subject').value : '',
+        body: modal.querySelector('#sd-body').value,
+        modal
+      });
+    });
+    return modal;
+  }
+
+  function openRecruitSend(insId, channel) {
+    if (!insId) { showToast('강사를 먼저 선택하세요.', 'warning'); return; }
+    const ins = Ext.getInstructorById(insId);
+    const f = state.recForm;
+    const course = f.courseId ? db().courses.find((c) => c.id === f.courseId) : null;
+    const courseTitle = course ? course.title : `(가칭) ${f.topic} 실무 과정`;
+    const date = course ? course.date : (f.month === '1월' ? '2027-01-14' : f.month === '11월' ? '2026-11-27' : '2026-12-16');
+    const mobile = ins.contact || '-';
+    openSendModal({
+      channel,
+      title: `섭외 요청 ${channel === 'mail' ? '메일' : '문자'} — ${ins.name} ${ins.title}`,
+      to: channel === 'mail' ? ins.email : `${ins.name} ${mobile}`,
+      task: channel === 'mail' ? 'recruit_letter' : 'recruit_sms',
+      ctx: recruitContext(ins, courseTitle, date, course),
+      extraTop: `<div class="form-grid-2 mb-10">
+          <label><span class="form-label">교육명</span><input id="rc-title" class="form-input" value="${esc(courseTitle)}"></label>
+          <label><span class="form-label">희망 일자</span><input id="rc-date" type="date" class="form-input" value="${esc(date)}"></label>
+        </div>`,
+      onSend: ({ to, subject, body, modal }) => {
+        const title = modal.querySelector('#rc-title').value;
+        const existing = db().recruitments.find((r) => r.instructorId === ins.id && r.courseTitle === title && !['강의 완료', '평가 완료'].includes(r.stage));
+        const rec = existing || Ext.createRecruitment({
+          topic: f.topic,
+          courseTitle: title,
+          courseId: course ? course.id : null,
+          instructorId: ins.id,
+          proposedDate: modal.querySelector('#rc-date').value,
+          message: body
+        });
+        Ext.logRecruitMessage(rec.id, { kind: '섭외 요청', channel: channel === 'mail' ? '메일' : '문자', to, subject, body });
+        window.AI360App.closeModal();
+        state.insTab = 'pipeline';
+        showToast(`${ins.name} 강사에게 섭외 요청 ${channel === 'mail' ? '메일' : '문자'} 발송이 기록되었습니다.`, 'success');
+        Store.setActiveMenu('admin-instructors');
+      }
+    });
+  }
+
+  // 「안내 문구」 — 행정망 메신저 · 공직자 통합메일 문구를 한 창에서 (섭외 요청 / 확정 안내)
+  function openDualGuide(rctId, kind) {
+    const r = db().recruitments.find((x) => x.id === rctId);
+    const ins = Ext.getInstructorById(r.instructorId);
+    const course = r.courseId ? db().courses.find((c) => c.id === r.courseId) : null;
+    const isReq = kind === 'request';
+    const ctx = isReq ? Object.assign(recruitContext(ins, r.courseTitle, r.proposedDate, course), { topic: r.topic }) : guideContext(r);
+    const tasks = isReq ? ['recruit_sms', 'recruit_letter'] : ['guide_sms', 'guide_notice'];
+    const label = isReq ? '섭외 요청' : '확정 안내';
+    const modal = window.AI360App.openModal(`
+      <div class="modal-header"><h3>📝 ${label} 안내 문구 — ${esc(ins.name)} ${esc(ins.title)}</h3><button class="modal-close-btn" data-close-modal>✕</button></div>
+      <div class="modal-body">
+        <div class="dual-guide">
+          <div>
+            <div class="flex-between mb-6"><span class="form-label mb-0">💬 행정망 메신저</span><button class="btn btn-xs btn-outline" data-dg-copy="dg-msg">📋 복사</button></div>
+            <textarea id="dg-msg" rows="12" class="form-textarea">AI가 작성하고 있습니다…</textarea>
+          </div>
+          <div>
+            <div class="flex-between mb-6"><span class="form-label mb-0">✉️ 공직자 통합메일 <small class="text-muted">받는 사람 ${esc(ins.email || '-')}</small></span><button class="btn btn-xs btn-outline" data-dg-copy="dg-mail">📋 복사</button></div>
+            <textarea id="dg-mail" rows="12" class="form-textarea">AI가 작성하고 있습니다…</textarea>
+          </div>
+        </div>
+        <p class="text-muted mt-6">복사해서 보낸 뒤 [발송 기록]을 누르세요. (시연: 실제 발송 없음) · ${esc(AI.modeLabel())}</p>
+      </div>
+      <div class="modal-footer-bar"><button class="btn btn-primary" id="dg-send">발송 기록</button></div>
+    `, 'modal-lg');
+    (async () => {
+      const [a, b] = await Promise.all(tasks.map((t) => AI.run(t, ctx)));
+      modal.querySelector('#dg-msg').value = a.text;
+      modal.querySelector('#dg-mail').value = b.text;
+    })();
+    modal.querySelectorAll('[data-dg-copy]').forEach((btn) => btn.addEventListener('click', () => copyText(modal.querySelector('#' + btn.dataset.dgCopy).value, '복사되었습니다.')));
+    modal.querySelector('#dg-send').addEventListener('click', () => {
+      const mail = modal.querySelector('#dg-mail').value;
+      const m = mail.match(/^제목\s*:\s*(.+)\n/);
+      Ext.logRecruitMessage(r.id, { kind: label, channel: '메신저', to: ins.name, subject: '', body: modal.querySelector('#dg-msg').value });
+      Ext.logRecruitMessage(r.id, { kind: label, channel: '통합메일', to: ins.email, subject: m ? m[1].trim() : '', body: m ? mail.slice(m[0].length).trim() : mail });
+      window.AI360App.closeModal();
+      showToast(`${ins.name} 강사 ${label} 발송이 기록되었습니다.`, 'success');
+    });
+  }
+
+  // (예전) 섭외 요청 단계: 채널별 안내 문구
+  function openRequestSend(rctId, channel) {
+    const r = db().recruitments.find((x) => x.id === rctId);
+    const ins = Ext.getInstructorById(r.instructorId);
+    const course = r.courseId ? db().courses.find((c) => c.id === r.courseId) : null;
+    const ctx = Object.assign(recruitContext(ins, r.courseTitle, r.proposedDate, course), { topic: r.topic });
+    const CH = channel === 'mail' ? '통합메일' : '메신저';
+    openSendModal({
+      channel,
+      title: `섭외 요청 ${channel === 'mail' ? '공직자 통합메일' : '행정망 메신저'} — ${ins.name} ${ins.title}`,
+      to: channel === 'mail' ? ins.email : `${ins.name} ${ins.contact || ''}`.trim(),
+      task: channel === 'mail' ? 'recruit_letter' : 'recruit_sms',
+      ctx,
+      onSend: ({ to, subject, body }) => {
+        Ext.logRecruitMessage(r.id, { kind: '섭외 요청', channel: CH, to, subject, body });
+        window.AI360App.closeModal();
+        showToast(`${ins.name} 강사 섭외 요청 ${CH} 발송이 기록되었습니다.`, 'success');
+      }
+    });
+  }
+
+  /* ---------------- 2. 섭외 진행현황 (교육명칭별) ---------------- */
   function pipelineTabHTML() {
     const d = db();
-    const stages = Ext.RECRUIT_STAGES.slice(1); // 후보 검토 제외
+    const stages = Ext.RECRUIT_STAGES.slice(1); // 섭외 요청 ~ 평가 완료
+    const rows = d.recruitments.slice().sort((a, b) => (a.proposedDate || '').localeCompare(b.proposedDate || ''));
     return `
       <div class="card-header">
         <div>
-          <h3>섭외 진행 현황 (칸반)</h3>
-          <p class="text-muted">카드의 [다음 단계]로 진행 상태를 갱신합니다. 「확정」 시 연결된 교육 과정의 강사 정보가 자동 반영되고, 「강의 완료」 후 평가를 등록하면 강사풀 추천 점수에 누적됩니다.</p>
+          <h3>섭외 진행현황</h3>
+          <p class="text-muted">섭외 요청 → 수락 → 확정 → 「2. 교육계획」</p>
         </div>
-        <button class="btn btn-outline" id="btn-goto-recommend">+ 새 섭외 (AI 추천)</button>
+        <button class="btn btn-outline" id="btn-goto-recommend">+ 강사 선택 (1. 강사풀)</button>
       </div>
-      <div class="kanban">
-        ${stages.map((st) => {
-          const items = d.recruitments.filter((r) => r.stage === st);
+      <div class="pipe-table">
+        <div class="pipe-head">
+          <span>교육명 / 강사</span>
+          ${stages.map((s) => `<span>${esc(s)}</span>`).join('')}
+          <span>다음 할 일</span>
+        </div>
+        ${rows.map((r) => {
+          const ins = Ext.getInstructorById(r.instructorId);
+          const idx = Ext.RECRUIT_STAGES.indexOf(r.stage);
+          const next = Ext.RECRUIT_STAGES[idx + 1];
+          const confirmed = idx >= Ext.RECRUIT_STAGES.indexOf('확정(과정 배정)');
+          const guideSent = (r.messages || []).some((m) => m.kind === '확정 안내');
+          const stageAt = (s) => (r.history.find((h) => h.stage === s) || {}).at;
           return `
-            <div class="kanban-col">
-              <div class="kanban-col-head">${esc(st)} <span>${items.length}</span></div>
-              ${items.map((r) => {
-                const ins = Ext.getInstructorById(r.instructorId);
-                const idx = Ext.RECRUIT_STAGES.indexOf(r.stage);
-                const next = Ext.RECRUIT_STAGES[idx + 1];
-                return `
-                  <div class="kanban-card">
-                    <div class="kc-title">${esc(r.courseTitle)}</div>
-                    <div class="kc-meta">👤 ${esc(ins ? ins.name : '-')} · ${esc(ins ? ins.org : '')}</div>
-                    <div class="kc-meta">📅 ${esc(r.proposedDate || '일정 협의')} · <span class="topic-chip-xs">${esc(r.topic)}</span></div>
-                    <div class="kc-meta">${r.courseId ? '🔗 개설 과정 연결됨' : '🆕 신규 과정(가칭)'}</div>
-                    <div class="kc-actions">
-                      ${r.stage === '강의 완료'
-                        ? `<button class="btn btn-xs btn-primary" data-eval-rct="${esc(r.id)}">⭐ 강사 평가 입력</button>`
-                        : next ? `<button class="btn btn-xs btn-primary" data-advance="${esc(r.id)}" data-next="${esc(next)}">다음 단계 → ${esc(next)}</button>` : '<span class="enrolled-chip">완료</span>'}
-                      ${r.message ? `<button class="btn btn-xs btn-outline" data-view-letter="${esc(r.id)}">요청문</button>` : ''}
-                      ${idx < 3 ? `<button class="btn btn-xs btn-ghost" data-cancel-rct="${esc(r.id)}">취소</button>` : ''}
-                    </div>
-                  </div>
-                `;
-              }).join('') || '<div class="kanban-empty">-</div>'}
+            <div class="pipe-row">
+              <div class="pipe-title">
+                <strong>${esc(r.courseTitle)}</strong>
+                <small>👤 ${esc(ins ? ins.name : '-')} · ${esc(ins ? ins.org : '')}</small>
+                <small>📅 ${esc(r.proposedDate || '일정 협의')} · <span class="topic-chip-xs">${esc(r.topic)}</span> ${r.courseId ? '· 🔗 과정 연결' : ''}</small>
+                ${(r.messages || []).length ? `<small class="pipe-msgs">✉️ 발송 ${(r.messages || []).length}건 <a href="#" data-view-msgs="${esc(r.id)}">이력</a></small>` : ''}
+              </div>
+              ${stages.map((s) => {
+                const si = Ext.RECRUIT_STAGES.indexOf(s);
+                const cls = si < idx ? 'done' : si === idx ? 'now' : '';
+                const at = stageAt(s);
+                return `<div class="pipe-step ${cls}"><span class="dot">${si < idx ? '✓' : si === idx ? '●' : ''}</span>${at ? `<small>${esc(at.slice(5, 16))}</small>` : ''}</div>`;
+              }).join('')}
+              <div class="pipe-actions">
+                ${r.stage === '강의 완료'
+                  ? `<button class="btn btn-xs btn-primary" data-eval-rct="${esc(r.id)}">⭐ 강사 평가</button>`
+                  : r.stage === '확정(과정 배정)' && !r.courseId
+                    ? `<button class="btn btn-xs btn-primary" data-plan-rct="${esc(r.id)}">🗒️ 2. 교육계획 →</button>`
+                    : next ? `<button class="btn btn-xs btn-primary" data-advance="${esc(r.id)}" data-next="${esc(next)}">→ ${esc(next === '확정(과정 배정)' ? '확정' : next)}</button>` : '<span class="enrolled-chip">완료</span>'}
+                ${r.stage === '섭외 요청' ? `<button class="btn btn-xs btn-outline" data-req-guide="${esc(r.id)}">📝 안내 문구</button>` : ''}
+                ${confirmed && r.stage !== '평가 완료' ? `<button class="btn btn-xs ${guideSent ? 'btn-outline' : 'btn-ai'}" data-confirm-guide="${esc(r.id)}">📝 확정 안내 문구</button>` : ''}
+                ${idx < 3 ? `<button class="btn btn-xs btn-ghost" data-cancel-rct="${esc(r.id)}">취소</button>` : ''}
+              </div>
             </div>
           `;
-        }).join('')}
+        }).join('') || '<div class="empty-hint">진행 중인 섭외가 없습니다. 「1. 강사풀」에서 강사를 선택하세요.</div>'}
       </div>
     `;
   }
 
+  function guideContext(r) {
+    const ins = Ext.getInstructorById(r.instructorId);
+    const course = r.courseId ? db().courses.find((c) => c.id === r.courseId) : null;
+    return {
+      instructorName: ins.name,
+      instructorTitle: ins.title,
+      courseTitle: r.courseTitle,
+      date: course ? `${course.date} ${course.startTime}~${course.endTime}` : (r.proposedDate || '확정 일정'),
+      place: course ? course.place : '정부세종청사 산업통상부 교육장 (동·호수 확정 후 재안내)',
+      arrive: '강의 시작 30분 전',
+      syllabusDue: '교육 7일 전',
+      deptName: DEPT_NAME,
+      contact: DEPT_CONTACT
+    };
+  }
+
+  function openGuideSend(rctId, channel) {
+    const r = db().recruitments.find((x) => x.id === rctId);
+    const ins = Ext.getInstructorById(r.instructorId);
+    openSendModal({
+      channel,
+      title: `확정 안내 ${channel === 'mail' ? '공직자 통합메일' : '행정망 메신저'} — ${ins.name} ${ins.title}`,
+      to: channel === 'mail' ? ins.email : `${ins.name} ${ins.contact || '-'}`,
+      task: channel === 'mail' ? 'guide_notice' : 'guide_sms',
+      ctx: guideContext(r),
+      onSend: ({ to, subject, body }) => {
+        Ext.logRecruitMessage(r.id, { kind: '확정 안내', channel: channel === 'mail' ? '통합메일' : '메신저', to, subject, body });
+        window.AI360App.closeModal();
+        showToast(`${ins.name} 강사에게 확정 안내 ${channel === 'mail' ? '통합메일' : '메신저'} 발송이 기록되었습니다.`, 'success');
+      }
+    });
+  }
+
   function bindPipeline(container) {
-    container.querySelector('#btn-goto-recommend')?.addEventListener('click', () => { state.insTab = 'recommend'; renderInstructors(container); });
+    container.querySelector('#btn-goto-recommend')?.addEventListener('click', () => { state.insTab = 'pool'; renderInstructors(container); });
+    container.querySelectorAll('[data-req-guide]').forEach((b) => b.addEventListener('click', () => openDualGuide(b.dataset.reqGuide, 'request')));
+    container.querySelectorAll('[data-confirm-guide]').forEach((b) => b.addEventListener('click', () => openDualGuide(b.dataset.confirmGuide, 'confirm')));
     container.querySelectorAll('[data-advance]').forEach((b) => b.addEventListener('click', () => {
-      Ext.advanceRecruitment(b.dataset.advance, b.dataset.next);
-      showToast(`섭외 단계가 「${b.dataset.next}」(으)로 변경되었습니다.`, 'success');
+      const id = b.dataset.advance;
+      const next = b.dataset.next;
+      Ext.advanceRecruitment(id, next);
+      showToast(`섭외 단계가 「${next}」(으)로 변경되었습니다.`, 'success');
+      if (next === '확정(과정 배정)') setTimeout(() => openDualGuide(id, 'confirm'), 250);
+    }));
+    container.querySelectorAll('[data-guide-mail]').forEach((b) => b.addEventListener('click', () => openGuideSend(b.dataset.guideMail, 'mail')));
+    container.querySelectorAll('[data-guide-sms]').forEach((b) => b.addEventListener('click', () => openGuideSend(b.dataset.guideSms, 'sms')));
+    container.querySelectorAll('[data-plan-rct]').forEach((b) => b.addEventListener('click', () => {
+      state.plan.rctId = b.dataset.planRct; state.plan.ai = null; state.plan.text = '';
+      Store.setActiveMenu('edu-plan');
     }));
     container.querySelectorAll('[data-cancel-rct]').forEach((b) => b.addEventListener('click', () => {
       if (!confirm('이 섭외 건을 취소하시겠습니까?')) return;
       Ext.cancelRecruitment(b.dataset.cancelRct);
     }));
-    container.querySelectorAll('[data-view-letter]').forEach((b) => b.addEventListener('click', () => {
-      const r = db().recruitments.find((x) => x.id === b.dataset.viewLetter);
-      window.AI360App.openModal(`<div class="modal-header"><h3>섭외 요청문</h3><button class="modal-close-btn" data-close-modal>✕</button></div>
-        <div class="modal-body"><pre class="letter-pre">${esc(r.message)}</pre></div>`, 'modal-lg');
+    container.querySelectorAll('[data-view-msgs]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const r = db().recruitments.find((x) => x.id === a.dataset.viewMsgs);
+      window.AI360App.openModal(`<div class="modal-header"><h3>발송 이력 — ${esc(r.courseTitle)}</h3><button class="modal-close-btn" data-close-modal>✕</button></div>
+        <div class="modal-body">${(r.messages || []).map((m) => `
+          <div class="msg-log"><div><strong>${esc(m.kind)}</strong> · ${esc(m.channel)} · ${esc(m.at)} · 받는 사람: ${esc(m.to)}</div>
+          ${m.subject ? `<div class="text-muted">제목: ${esc(m.subject)}</div>` : ''}<pre class="letter-pre">${esc(m.body)}</pre></div>`).join('')}</div>`, 'modal-lg');
     }));
     container.querySelectorAll('[data-eval-rct]').forEach((b) => b.addEventListener('click', () => openEvalModal(b.dataset.evalRct)));
+  }
+
+  function starInputHTML(id, label) {
+    return `<div class="star-field"><span class="form-label">${esc(label)}</span>
+      <div class="star-input" data-star="${id}" data-value="5">${[1, 2, 3, 4, 5].map((v) => `<button type="button" class="star on" data-v="${v}" aria-label="${v}점">★</button>`).join('')}<span class="star-num">5점</span></div></div>`;
   }
 
   function openEvalModal(rctId) {
     const r = db().recruitments.find((x) => x.id === rctId);
     const ins = Ext.getInstructorById(r.instructorId);
-    const sel = (id) => `<select id="${id}" class="form-select">${[5, 4, 3, 2, 1].map((v) => `<option>${v}</option>`).join('')}</select>`;
     const modal = window.AI360App.openModal(`
       <div class="modal-header"><h3>⭐ 강의 후 강사 평가 — ${esc(ins.name)}</h3><button class="modal-close-btn" data-close-modal>✕</button></div>
       <div class="modal-body">
-        <div class="form-grid-3 mb-10">
-          <label><span class="form-label">강의 준비도</span>${sel('ev-prep')}</label>
-          <label><span class="form-label">전달력</span>${sel('ev-delivery')}</label>
-          <label><span class="form-label">시간 준수·협조</span>${sel('ev-punctual')}</label>
+        <div class="star-grid mb-10">
+          ${starInputHTML('prep', '강의 준비도')}
+          ${starInputHTML('delivery', '전달력')}
+          ${starInputHTML('punctual', '시간 준수 · 협조')}
         </div>
         <label class="toggle-inline mb-10"><input type="checkbox" id="ev-rehire" checked> <span>재초빙 의향 있음</span></label>
         <label><span class="form-label">담당자 메모</span><textarea id="ev-note" rows="3" class="form-textarea" placeholder="예: 실습 준비 철저, 다음 기수 재초빙 희망"></textarea></label>
-        <p class="text-muted mt-6">평가는 강사풀에 누적되어 다음 AI 추천 시 「재초빙 신뢰」 점수 근거로 사용됩니다.</p>
+        <p class="text-muted mt-6">별을 눌러 점수를 고르세요. 평가는 강사풀에 누적되어 다음 AI 추천의 「재초빙 신뢰」 근거로 쓰입니다.</p>
       </div>
       <div class="modal-footer-bar"><button class="btn btn-primary" id="ev-save">평가 저장</button></div>
     `);
+    modal.querySelectorAll('.star-input').forEach((box) => {
+      const paint = (v) => {
+        box.querySelectorAll('.star').forEach((s) => s.classList.toggle('on', Number(s.dataset.v) <= v));
+        box.querySelector('.star-num').textContent = `${v}점`;
+      };
+      box.querySelectorAll('.star').forEach((s) => {
+        s.addEventListener('click', () => { box.dataset.value = s.dataset.v; paint(Number(s.dataset.v)); });
+        s.addEventListener('mouseenter', () => paint(Number(s.dataset.v)));
+      });
+      box.addEventListener('mouseleave', () => paint(Number(box.dataset.value)));
+    });
+    const val = (k) => Number(modal.querySelector(`[data-star="${k}"]`).dataset.value);
     modal.querySelector('#ev-save').addEventListener('click', () => {
       Ext.addInstructorEvaluation(ins.id, {
         courseId: r.courseId,
-        prep: Number(modal.querySelector('#ev-prep').value),
-        delivery: Number(modal.querySelector('#ev-delivery').value),
-        punctual: Number(modal.querySelector('#ev-punctual').value),
+        prep: val('prep'),
+        delivery: val('delivery'),
+        punctual: val('punctual'),
         rehire: modal.querySelector('#ev-rehire').checked,
         note: modal.querySelector('#ev-note').value
       });
@@ -386,84 +767,185 @@
     });
   }
 
-  function poolTabHTML() {
-    const pool = db().instructors || [];
+  /* ---------------- 4. 교육계획서 초안 ---------------- */
+  function planDefaults(r) {
+    const d = db();
+    const ins = r ? Ext.getInstructorById(r.instructorId) : null;
+    const course = r && r.courseId ? d.courses.find((c) => c.id === r.courseId) : null;
+    return {
+      title: course ? course.title : r ? r.courseTitle.replace(/^\(가칭\)\s*/, '') : '',
+      topic: course ? course.topic : r ? r.topic : TOPICS[0],
+      date: course ? course.date : r ? r.proposedDate : '',
+      startTime: course ? course.startTime : '14:00',
+      endTime: course ? course.endTime : '17:00',
+      place: course ? course.place : '정부세종청사 산업통상부 대회의실',
+      capacity: course ? course.capacity : 40,
+      target: course && TARGET_TYPES.includes(course.targetType) ? course.targetType : '전직원',
+      instructor: ins ? `${ins.name} ${ins.title} (${ins.org})` : '',
+      style: ins ? ins.style : '이론+실습'
+    };
+  }
+
+  function planTabHTML() {
+    const d = db();
+    const p = state.plan;
+    const recs = planRecs();
+    if ((!p.rctId || !recs.some((x) => x.id === p.rctId)) && recs.length) p.rctId = (recs.find((r) => !r.courseId) || recs[0]).id;
+    const r = recs.find((x) => x.id === p.rctId) || null;
+    const f = Object.assign(planDefaults(r), p.form && p.form.rctId === p.rctId ? p.form : {});
+    const linked = r && r.courseId;
     return `
       <div class="card-header">
         <div>
-          <h3>강사풀 DB · 강의 이력 · 평가 누적</h3>
-          <p class="text-muted">본 기관 출강 이력과 수강생 만족도(S2 강사 전문성)·담당자 평가가 자동 누적됩니다. 「범정부 공유풀」은 타 기관 평가를 공유받는 확장 모델(가정)입니다.</p>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-outline" id="btn-dl-pool">📥 강사풀 엑셀</button>
-          <button class="btn btn-primary" id="btn-add-ins">+ 강사 등록</button>
+          <h3>교육계획서 초안 — AI 작성</h3>
+          <p class="text-muted">강사·일정과 역량진단 결과를 근거로 작성 · 여기 입력한 교육명·일시·장소·강사가 그대로 교육에 등록됩니다.</p>
         </div>
       </div>
-      <div class="table-wrap" style="max-height:520px;overflow:auto">
-        <table class="data-table">
-          <thead><tr><th>강사</th><th>소속 / 직함</th><th>강의 분야</th><th>본 기관 출강</th><th>강사 만족도(S2)</th><th>담당자 평가</th><th>재초빙</th><th>공유 평가</th><th>강사료</th><th></th></tr></thead>
-          <tbody>
-            ${pool.map((ins) => {
-              const st = Ext.getInstructorStats(ins);
-              return `<tr>
-                <td><strong>${esc(ins.name)}</strong>${ins.sharedPool ? ' <span class="shared-tag">공유</span>' : ''}</td>
-                <td>${esc(ins.org)}<br><small class="text-muted">${esc(ins.title)}</small></td>
-                <td>${ins.topics.map((t) => `<span class="topic-chip-xs">${esc(t)}</span>`).join(' ')}</td>
-                <td class="text-center">${st.courses.length}회</td>
-                <td class="text-center">${st.satCount ? st.s2Avg.toFixed(2) : '-'}</td>
-                <td class="text-center">${st.evalAvg ? st.evalAvg.toFixed(2) : '-'}</td>
-                <td class="text-center">${st.rehireRate === null ? '-' : Math.round(st.rehireRate * 100) + '%'}</td>
-                <td class="text-center">${ins.external ? `${ins.external.rating.toFixed(2)} <small>(${ins.external.orgs}기관)</small>` : '-'}</td>
-                <td class="text-center">${esc(ins.feeGrade)}</td>
-                <td><button class="btn btn-xs btn-outline" data-ins-detail="${esc(ins.id)}">상세</button></td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
+      <div class="plan-layout">
+        <div class="plan-form">
+          <label><span class="form-label">섭외 건 선택</span>
+            <select id="pl-rct" class="form-select">
+              ${recs.map((x) => { const xi = Ext.getInstructorById(x.instructorId); return `<option value="${esc(x.id)}" ${x.id === p.rctId ? 'selected' : ''}>[${x.courseId ? '등록 완료' : x.stage === '수락' ? '수락' : '확정'}] ${esc(x.courseTitle)} · ${esc(xi ? xi.name : '')}</option>`; }).join('') || '<option value="">수락·확정된 섭외 건이 없습니다</option>'}
+            </select>
+          </label>
+          <label><span class="form-label">교육명</span><input id="pl-title" class="form-input" value="${esc(f.title)}"></label>
+          <div class="form-grid-2">
+            <label><span class="form-label">교육 주제</span><select id="pl-topic" class="form-select">${TOPICS.map((t) => `<option ${t === f.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+            <label><span class="form-label">일자</span><input id="pl-date" type="date" class="form-input" value="${esc(f.date)}"></label>
+            <label><span class="form-label">시작</span><input id="pl-start" type="time" class="form-input" value="${esc(f.startTime)}"></label>
+            <label><span class="form-label">종료</span><input id="pl-end" type="time" class="form-input" value="${esc(f.endTime)}"></label>
+            <label><span class="form-label">장소</span><input id="pl-place" class="form-input" value="${esc(f.place)}"></label>
+            <label><span class="form-label">정원</span><input id="pl-cap" type="number" class="form-input" value="${esc(f.capacity)}"></label>
+          </div>
+          <label><span class="form-label">교육 대상</span><select id="pl-target" class="form-select">${TARGET_TYPES.map((t) => `<option ${t === f.target ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+          <label><span class="form-label">강사</span><input id="pl-ins" class="form-input" value="${esc(f.instructor)}" readonly></label>
+          <button class="btn btn-ai btn-lg btn-block mt-8" id="btn-run-plan">🤖 교육계획서 초안 작성</button>
+          ${linked
+            ? `<div class="info-Banner ok mt-8">✓ 교육 등록 완료 (${esc(r.courseId)})</div><button class="btn btn-primary btn-block mt-8" data-plan-next="${esc(r.courseId)}">다음 단계: 3. 수요조사 →</button>`
+            : `<button class="btn btn-primary btn-block mt-8" id="btn-plan-register" ${p.text ? '' : 'disabled'}>📌 교육 등록 → 3. 수요조사</button>
+               <p class="text-muted mt-6">${p.text ? 'QR·안내문·결과보고서 틀이 함께 만들어집니다.' : '먼저 [교육계획서 초안 작성]을 누르세요.'}</p>`}
+        </div>
+        <div class="plan-out">
+          <div class="flex-between mb-6">
+            <div class="sub-heading mb-0">계획서 (수정 가능)</div>
+            <div class="btn-row">
+              <button class="btn btn-sm btn-outline" id="btn-plan-copy" ${p.text ? '' : 'disabled'}>📋 복사</button>
+              <button class="btn btn-sm btn-outline" id="btn-plan-print" ${p.text ? '' : 'disabled'}>🖨️ A4 인쇄</button>
+              <button class="btn btn-sm btn-primary" id="btn-plan-pdf" ${p.text ? '' : 'disabled'}>⬇ PDF</button>
+            </div>
+          </div>
+          ${p.ai ? `<div class="ai-result-head mb-6"><span class="ai-badge ${p.ai.mode === 'llm' ? 'llm' : 'builtin'}">${p.ai.mode === 'llm' ? '🤖 LLM' : '⚙️ 내장 엔진'} · ${esc(p.ai.model)}</span><span class="ai-meta">${(p.ai.ms / 1000).toFixed(1)}초</span></div>` : ''}
+          <div id="plan-mount">${p.text ? '' : '<div class="empty-hint">왼쪽에서 섭외 건을 고르고 [교육계획서 초안 작성]을 누르세요.</div>'}</div>
+          <textarea id="plan-edit" rows="30" class="form-textarea ${p.text ? '' : 'hidden'}">${esc(p.text)}</textarea>
+          ${p.ai ? `<details class="ai-evidence"><summary>🔎 AI에 전달한 근거 데이터 보기</summary><pre>${esc(JSON.stringify(p.ai.context, null, 1))}</pre></details>` : ''}
+        </div>
       </div>
     `;
   }
 
-  function bindPool(container) {
-    container.querySelectorAll('[data-ins-detail]').forEach((b) => b.addEventListener('click', () => openInstructorDetail(b.dataset.insDetail)));
-    container.querySelector('#btn-dl-pool')?.addEventListener('click', () => {
-      const rows = [['강사ID', '성명', '소속', '직함', '강의분야', '강의방식', '지역', '강사료등급', '본기관출강', '강사만족도S2', '담당자평가', '재초빙의향', '공유평가']];
-      db().instructors.forEach((ins) => {
-        const st = Ext.getInstructorStats(ins);
-        rows.push([ins.id, ins.name, ins.org, ins.title, ins.topics.join(', '), ins.style, ins.region, ins.feeGrade, st.courses.length, st.s2Avg || '', st.evalAvg || '', st.rehireRate === null ? '' : Math.round(st.rehireRate * 100) + '%', ins.external ? ins.external.rating : '']);
-      });
-      downloadExcel(`AI360_강사풀_${new Date().toISOString().slice(0, 10)}.xlsx`, '강사풀', rows);
+  function readPlanForm(container) {
+    const q = (s) => container.querySelector(s).value;
+    return { rctId: state.plan.rctId, title: q('#pl-title'), topic: q('#pl-topic'), date: q('#pl-date'), startTime: q('#pl-start'), endTime: q('#pl-end'), place: q('#pl-place'), capacity: Number(q('#pl-cap')) || 40, target: q('#pl-target'), instructor: q('#pl-ins') };
+  }
+
+  function planContext(form) {
+    const d = db();
+    const r = d.recruitments.find((x) => x.id === state.plan.rctId);
+    const ins = r ? Ext.getInstructorById(r.instructorId) : null;
+    const stats = Store.getWholeStats();
+    const topicDomains = ASSESSMENT_ITEMS.filter((it) => (it.mappedTopics || []).includes(form.topic)).map((it) => it.domain);
+    const domainScores = stats.domainAverages.filter((x) => topicDomains.includes(x.domain));
+    const prevCourses = d.courses.filter((c) => c.topic === form.topic && c.status === '결과보고 완료').map((c) => {
+      const s = Store.getCourseSummary(c.id);
+      return { title: c.title, satAvg: s.satOverallAvg, completionRate: s.completionRate };
     });
-    container.querySelector('#btn-add-ins')?.addEventListener('click', () => {
-      const modal = window.AI360App.openModal(`
-        <div class="modal-header"><h3>+ 강사 등록</h3><button class="modal-close-btn" data-close-modal>✕</button></div>
-        <div class="modal-body">
-          <div class="form-grid-2">
-            <label><span class="form-label">성명 *</span><input id="ni-name" class="form-input"></label>
-            <label><span class="form-label">소속 *</span><input id="ni-org" class="form-input"></label>
-            <label><span class="form-label">직함</span><input id="ni-title" class="form-input"></label>
-            <label><span class="form-label">강사료 등급</span><select id="ni-fee" class="form-select"><option>A</option><option selected>B</option><option>C</option></select></label>
-          </div>
-          <span class="form-label mt-8">강의 분야 (복수 선택, 첫 선택이 주 전공)</span>
-          <div class="btn-row mb-10">${TOPICS.map((t) => `<label class="target-check-pill"><input type="checkbox" value="${esc(t)}" class="ni-topic"> ${esc(t)}</label>`).join('')}</div>
-          <label><span class="form-label">주요 경력</span><textarea id="ni-career" rows="2" class="form-textarea"></textarea></label>
-        </div>
-        <div class="modal-footer-bar"><button class="btn btn-primary" id="ni-save">등록</button></div>
-      `, 'modal-lg');
-      modal.querySelector('#ni-save').addEventListener('click', () => {
-        const name = modal.querySelector('#ni-name').value.trim();
-        const org = modal.querySelector('#ni-org').value.trim();
-        if (!name || !org) { showToast('성명과 소속을 입력하세요.', 'warning'); return; }
-        Ext.addInstructor({
-          name, org,
-          title: modal.querySelector('#ni-title').value.trim(),
-          feeGrade: modal.querySelector('#ni-fee').value,
-          topics: [...modal.querySelectorAll('.ni-topic:checked')].map((x) => x.value),
-          career: modal.querySelector('#ni-career').value.trim()
-        });
-        window.AI360App.closeModal();
-        showToast(`${name} 강사가 강사풀에 등록되었습니다.`, 'success');
+    const sats = d.satisfaction_responses.filter((s) => d.courses.some((c) => c.id === s.courseId && c.topic === form.topic) && s.comment);
+    const { bads } = AI.analyzeComments(sats.map((s) => s.comment));
+    return {
+      courseTitle: form.title,
+      topic: form.topic,
+      date: form.date,
+      time: `${form.startTime}~${form.endTime}`,
+      hours: Math.max(1, Math.round(((Number(form.endTime.slice(0, 2)) * 60 + Number(form.endTime.slice(3))) - (Number(form.startTime.slice(0, 2)) * 60 + Number(form.startTime.slice(3)))) / 6) / 10),
+      place: form.place,
+      capacity: form.capacity,
+      target: form.target,
+      instructor: form.instructor,
+      instructorStyle: ins ? ins.style : '',
+      instructorCareer: ins ? ins.career : '',
+      relatedDomains: domainScores.map((x) => ({ domain: x.domain, orgAvgScore: Math.round(x.score * 10) / 10 })),
+      orgAvgScore: stats.avgCompetencyScore,
+      previousSameTopic: prevCourses,
+      lessonsFromFeedback: bads.slice(0, 3).map(([k, v]) => ({ issue: k, count: v.neg })),
+      deptName: DEPT_NAME
+    };
+  }
+
+  function bindPlan(container) {
+    const p = state.plan;
+    const mount = container.querySelector('#plan-mount');
+    const edit = container.querySelector('#plan-edit');
+    if (p.text && mount) mount.innerHTML = '';
+    container.querySelector('#pl-rct')?.addEventListener('change', (e) => {
+      p.rctId = e.target.value; p.ai = null; p.text = ''; p.form = null;
+      renderInstructors(container);
+    });
+    edit?.addEventListener('input', () => { p.text = edit.value; });
+    container.querySelector('#btn-run-plan')?.addEventListener('click', async () => {
+      p.form = readPlanForm(container);
+      mount.innerHTML = AI.loadingHTML('교육계획서 초안');
+      edit.classList.add('hidden');
+      const r = await AI.run('course_plan', planContext(p.form));
+      p.ai = r; p.text = r.text;
+      renderInstructors(container);
+    });
+    const sheet = () => {
+      const lines = (edit.value || '').split('\n');
+      return `
+        <div class="official-doc-sheet">
+          <div class="doc-sample-watermark">[시연용 샘플 · AI 초안 기반]</div>
+          <div class="doc-header-org">산 업 통 상 부</div>
+          <div class="doc-sub-meta"><span>작성: ${DEPT_NAME}</span><span>작성일: ${esc(Store.nowStr().slice(0, 10))}</span></div>
+          <h1 class="doc-main-title">${esc(lines[0] || '교육계획서')}</h1>
+          <div class="ai-doc-body">${AI.renderText(lines.slice(1).join('\n'))}</div>
+        </div>`;
+    };
+    window.AI360V5.bindFlowNav(container.querySelector('.plan-form') || container);
+    container.querySelector('#btn-plan-copy')?.addEventListener('click', () => copyText(edit.value, '계획서가 복사되었습니다.'));
+    container.querySelector('#btn-plan-print')?.addEventListener('click', () => window.AI360App.printA4Document(sheet()));
+    container.querySelector('#btn-plan-pdf')?.addEventListener('click', () => window.AI360App.downloadHTMLAsPDF(sheet(), `AI360_교육계획서_${(p.form && p.form.title) || ''}.pdf`));
+    container.querySelector('[data-plan-next]')?.addEventListener('click', (e) => {
+      Store.setActiveMenu('edu-demand', { selectedCourseId: e.currentTarget.dataset.planNext }); window.scrollTo({ top: 0 });
+    });
+    container.querySelector('#btn-plan-register')?.addEventListener('click', () => {
+      const form = readPlanForm(container);
+      const r = db().recruitments.find((x) => x.id === p.rctId);
+      const ins = r ? Ext.getInstructorById(r.instructorId) : null;
+      if (!form.title || !form.date) { showToast('교육명과 일자를 입력하세요.', 'warning'); return; }
+      const purposeLine = (edit.value.split('\n').find((l) => l.trim().startsWith('○')) || `${form.topic} 실무 역량 강화`).replace(/^\s*○\s*/, '');
+      const applyEnd = form.date;
+      const course = Store.registerCourse({
+        title: form.title,
+        purpose: purposeLine,
+        targetType: form.target,
+        topic: form.topic,
+        instructorName: ins ? ins.name : '',
+        instructorOrg: ins ? ins.org : '',
+        instructorTitle: ins ? ins.title : '전문강사',
+        date: form.date,
+        startTime: form.startTime,
+        endTime: form.endTime,
+        place: form.place,
+        capacity: form.capacity,
+        applyStart: Store.nowStr().slice(0, 10),
+        applyEnd,
+        required: false,
+        allowWalkIn: true
       });
+      if (r) { r.courseId = course.id; r.courseTitle = course.title; Store.saveDB(false); }
+      showToast(`「${course.title}」 교육이 등록되었습니다 (${course.id}). 다음 단계인 수요조사로 이동합니다.`, 'success');
+      Store.setActiveMenu('edu-demand', { selectedCourseId: course.id });
+      window.scrollTo({ top: 0 });
     });
   }
 
@@ -483,7 +965,7 @@
           ${ins.external ? `<div class="mini-stat-chip"><strong>범정부 공유 평가</strong><span>${ins.external.rating.toFixed(2)} (${ins.external.orgs}개 기관 ${ins.external.count}회)</span></div>` : ''}
         </div>
         <h4 class="sub-heading">강의 이력</h4>
-        ${st.courses.length ? `<ul>${st.courses.map((c) => `<li>${esc(c.date)} 「${esc(c.title)}」 — ${esc(c.status)}</li>`).join('')}</ul>` : '<p class="text-muted">본 기관 출강 이력 없음</p>'}
+        ${st.courses.length ? `<ul>${st.courses.map((c) => `<li>${esc(c.date)} 「${esc(c.title)}」 — ${esc(Store.statusLabel(c.status))}</li>`).join('')}</ul>` : '<p class="text-muted">본 기관 출강 이력 없음</p>'}
         <h4 class="sub-heading">담당자 강의 후 평가</h4>
         ${ins.evaluations.length ? `<ul>${ins.evaluations.map((e) => `<li>${esc(e.evaluatedAt)} · 준비 ${e.prep} / 전달 ${e.delivery} / 협조 ${e.punctual} · ${e.rehire ? '재초빙 희망' : '재초빙 보류'} — ${esc(e.note || '')}</li>`).join('')}</ul>` : '<p class="text-muted">평가 이력 없음</p>'}
         ${st.comments.length ? `<h4 class="sub-heading">수강생 의견 (최근 ${Math.min(4, st.comments.length)}건)</h4><ul>${st.comments.slice(0, 4).map((c) => `<li>"${esc(c)}"</li>`).join('')}</ul>` : ''}
@@ -544,53 +1026,85 @@
     };
   }
 
+  function buildPerfContext(ids) {
+    const d = db();
+    const V5 = window.AI360V5;
+    const rows = d.courses.filter((c) => ids.has(c.id)).sort((a, b) => a.date.localeCompare(b.date)).map(V5.courseMetrics);
+    const comments = d.satisfaction_responses.filter((s) => ids.has(s.courseId) && s.comment).map((s) => s.comment);
+    const items = {};
+    d.satisfaction_responses.filter((s) => ids.has(s.courseId)).forEach((s) => Object.entries(s.scores).forEach(([k, v]) => { (items[k] = items[k] || []).push(v); }));
+    const itemAvgs = Object.entries(items).map(([k, arr]) => ({ id: k, avg: Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 100) / 100 }));
+    const stats = Store.getWholeStats();
+    return {
+      courseCount: rows.length,
+      period: rows.length ? `${rows[0].date} ~ ${rows[rows.length - 1].date}` : '',
+      courses: rows.map((r) => ({ title: r.title, date: r.date, topic: r.topic, required: r.required, eligible: r.eligible, enrolled: r.enrolled, completed: r.completed, completionRate: r.completionRate, participationRate: r.participationRate, satAvg: r.satCount ? r.satAvg : null })),
+      satItemAvgs: itemAvgs,
+      itemLabels: { S1: '교육 내용 만족', S2: '강사 전문성', S3: '업무 활용도', S4: '교육 장소·환경', S5: '추천 의향' },
+      comments,
+      domainAverages: stats.domainAverages,
+      orgAvgScore: stats.avgCompetencyScore
+    };
+  }
+
   function renderAIReport(container) {
+    const d = db();
+    const V5 = window.AI360V5;
+    const courses = d.courses.slice().sort((a, b) => a.date.localeCompare(b.date));
+    if (!state.perfSel) state.perfSel = new Set(courses.filter((c) => ['결과보고 완료', '만족도 조사'].includes(c.status)).map((c) => c.id));
+    const type = state.reportType || 'perf';
+    const ai = type === 'perf' ? state.perfAI : state.reportAI;
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">보고 체계 자동화 · AI</span>
-          <h1 class="page-title">AI 보고 비서 — 기관장 보고 초안</h1>
-          <p class="page-desc">플랫폼에 쌓인 교육·진단·만족도·e사람 전송 실적을 근거로 AI가 <strong>1페이지 보고 초안</strong>을 작성합니다. 담당자는 검토·수정 후 A4로 인쇄하거나 PDF로 저장하면 됩니다.</p>
+          <span class="section-eyebrow">성과관리 3 · AI</span>
+          <h1 class="page-title">AI 교육성과 보고비서</h1>
+          <p class="page-desc">선택한 여러 교육과정을 한 번에 담아 AI가 <strong>과정 간 비교 분석 · 시사점 · 개선점</strong>을 담은 성과 보고서를 작성합니다. 검토·수정 후 보고용 문서(A4·PDF)로 출력합니다.</p>
         </div>
         <div class="head-actions">${aiModeChip()}</div>
       </div>
       <div class="card mb-16">
-        <div class="card-header">
-          <div class="btn-row">
-            ${Object.entries(PERIODS).map(([k, v]) => `<button class="filter-pill ${state.reportPeriod === k ? 'active' : ''}" data-rp="${k}">${esc(v.label)}</button>`).join('')}
-          </div>
-          <button id="btn-run-exec" class="btn btn-primary btn-lg">🤖 기관장 보고 초안 생성</button>
+        <div class="seg-group mb-12">
+          <button class="seg-btn ${type === 'perf' ? 'active' : ''}" data-rtype="perf">📊 교육성과 종합 보고서 (선택 과정 비교분석)</button>
+          <button class="seg-btn ${type === 'exec' ? 'active' : ''}" data-rtype="exec">📝 기관장 1페이지 보고</button>
         </div>
+        ${type === 'perf' ? V5.coursePickerHTML(courses, state.perfSel, 'perf') : `<div class="btn-row">${Object.entries(PERIODS).map(([k, v]) => `<button class="filter-pill ${state.reportPeriod === k ? 'active' : ''}" data-rp="${k}">${esc(v.label)}</button>`).join('')}</div>`}
+        <div class="mt-12"><button id="btn-run-exec" class="btn btn-ai btn-lg" ${type === 'perf' && !state.perfSel.size ? 'disabled' : ''}>🤖 ${type === 'perf' ? `선택한 ${state.perfSel.size}개 과정 성과 보고서 작성` : '기관장 보고 초안 생성'}</button></div>
+      </div>
+      <div class="card mb-16">
         <div class="grid-2-cols">
           <div>
             <div class="sub-heading">AI 생성 결과</div>
-            <div id="exec-ai-mount">${state.reportAI ? AI.resultPanelHTML(state.reportAI) : '<div class="empty-hint">기간을 선택하고 [기관장 보고 초안 생성]을 누르세요.</div>'}</div>
+            <div id="exec-ai-mount">${ai ? AI.resultPanelHTML(ai) : '<div class="empty-hint">과정을 선택하고 실행하세요.</div>'}</div>
           </div>
           <div>
             <div class="flex-between mb-6">
-              <div class="sub-heading mb-0">담당자 검토 · 수정</div>
+              <div class="sub-heading mb-0">담당자 검토 · 수정 (보고용 문서)</div>
               <div class="btn-row">
                 <button class="btn btn-sm btn-outline" id="btn-exec-print">🖨️ A4 인쇄</button>
                 <button class="btn btn-sm btn-primary" id="btn-exec-pdf">⬇ PDF 저장</button>
               </div>
             </div>
-            <textarea id="exec-edit" rows="24" class="form-textarea">${esc(state.reportAI ? state.reportAI.text : '')}</textarea>
-            <p class="text-muted mt-6">※ AI 초안은 반드시 담당자가 사실관계를 확인한 뒤 보고하십시오. (근거 데이터는 왼쪽 패널에서 확인)</p>
+            <textarea id="exec-edit" rows="26" class="form-textarea">${esc(ai ? ai.text : '')}</textarea>
+            <p class="text-muted mt-6">※ AI 초안은 담당자가 사실관계를 확인한 뒤 보고하십시오. (근거 데이터는 왼쪽 패널에서 확인)</p>
           </div>
         </div>
       </div>
     `;
     bindCommon(container);
+    container.querySelectorAll('[data-rtype]').forEach((b) => b.addEventListener('click', () => { state.reportType = b.dataset.rtype; renderAIReport(container); }));
     container.querySelectorAll('[data-rp]').forEach((b) => b.addEventListener('click', () => { state.reportPeriod = b.dataset.rp; renderAIReport(container); }));
+    if (type === 'perf') V5.bindPicker(container, 'perf', courses, state.perfSel, () => renderAIReport(container));
     container.querySelector('#btn-run-exec').addEventListener('click', async () => {
       const mount = container.querySelector('#exec-ai-mount');
-      state.reportAI = await AI.runInto(mount, 'exec_brief', buildExecContext(state.reportPeriod));
-      container.querySelector('#exec-edit').value = state.reportAI.text;
+      if (type === 'perf') state.perfAI = await AI.runInto(mount, 'perf_report', buildPerfContext(state.perfSel));
+      else state.reportAI = await AI.runInto(mount, 'exec_brief', buildExecContext(state.reportPeriod));
+      container.querySelector('#exec-edit').value = (type === 'perf' ? state.perfAI : state.reportAI).text;
     });
     const sheet = () => {
       const txt = container.querySelector('#exec-edit').value || '';
       const lines = txt.split('\n');
-      const title = lines[0] || 'AI 역량강화 교육 추진 현황 보고';
+      const title = lines[0] || 'AI 역량강화 교육 성과 보고';
       return `
         <div class="official-doc-sheet">
           <div class="doc-sample-watermark">[시연용 샘플 · AI 초안 기반 · 가상 수치]</div>
@@ -601,7 +1115,7 @@
         </div>`;
     };
     container.querySelector('#btn-exec-print').addEventListener('click', () => window.AI360App.printA4Document(sheet()));
-    container.querySelector('#btn-exec-pdf').addEventListener('click', () => window.AI360App.downloadHTMLAsPDF(sheet(), `AI360_기관장보고_${PERIODS[state.reportPeriod].label}.pdf`));
+    container.querySelector('#btn-exec-pdf').addEventListener('click', () => window.AI360App.downloadHTMLAsPDF(sheet(), `AI360_${type === 'perf' ? '교육성과보고' : '기관장보고'}.pdf`));
   }
 
   /* =========================================================================
@@ -623,6 +1137,70 @@
     return { avg: Math.round((sum / d.employees.length) * 10) / 10, achieved, rate: Math.round((achieved / d.employees.length) * 1000) / 10, buckets };
   }
 
+  /* 상시학습 ① 직접 등록 안내 — 교육생이 e사람에 직접 입력할 항목을 안내 */
+  const EDU_FORMS = ['집합', '사이버', '집합+사이버'];
+  function directCourses() {
+    const d = db();
+    const ids = new Set(d.completions.map((c) => c.courseId));
+    return d.courses.filter((c) => ids.has(c.id)).sort((a, b) => b.date.localeCompare(a.date));
+  }
+  function directDefaults(courseId) {
+    const c = db().courses.find((x) => x.id === courseId);
+    return { courseId, title: c ? c.title : '', date: c ? c.date : '', hours: c ? c.hours : 3, org: `산업통상부 ${DEPT_NAME}`, form: '집합', topic: c ? c.topic : TOPICS[0] };
+  }
+  function directText(f) {
+    return `[상시학습 직접 등록 안내]\n「${f.title || '교육명'}」 수료자께서는 e사람 상시학습 실적 등록 화면에서 아래 내용으로 직접 등록해 주시기 바랍니다.\n\n○ 교육날짜: ${f.date || '-'}\n○ 이수시간: ${f.hours}시간\n○ 교육주관기관: ${f.org}\n○ 교육형태: ${f.form}\n○ 교육주제: ${f.topic}\n\n※ 증빙: AI 360 수료 확인(교육생 화면) 또는 참석자 명부\n※ 문의: ${DEPT_NAME} ${DEPT_CONTACT}`;
+  }
+  function directLearningHTML() {
+    const list = directCourses();
+    if (!state.direct || !list.some((c) => c.id === state.direct.courseId)) state.direct = directDefaults(list[0] ? list[0].id : '');
+    const f = state.direct;
+    const n = db().completions.filter((c) => c.courseId === f.courseId).length;
+    return `
+      <div class="card ws-tab-body">
+        <div class="card-header"><div><h3>① 직접 등록 안내</h3><p class="text-muted">교육생이 e사람에 직접 등록할 5개 항목을 정해 수료자에게 안내합니다.</p></div></div>
+        <div class="direct-grid">
+          <div class="plan-form">
+            <label><span class="form-label">교육과정</span>
+              <select id="dl-course" class="form-select">${list.map((c) => `<option value="${esc(c.id)}" ${c.id === f.courseId ? 'selected' : ''}>${esc(c.date)} · ${esc(c.title)}</option>`).join('')}</select>
+            </label>
+            <div class="form-grid-2">
+              <label><span class="form-label">① 교육날짜</span><input id="dl-date" type="date" class="form-input" value="${esc(f.date)}"></label>
+              <label><span class="form-label">② 이수시간</span><input id="dl-hours" type="number" min="0.5" step="0.5" class="form-input" value="${esc(f.hours)}"></label>
+            </div>
+            <label><span class="form-label">③ 교육주관기관</span><input id="dl-org" class="form-input" value="${esc(f.org)}"></label>
+            <div class="form-grid-2">
+              <label><span class="form-label">④ 교육형태</span><select id="dl-form" class="form-select">${EDU_FORMS.map((x) => `<option ${x === f.form ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+              <label><span class="form-label">⑤ 교육주제</span><select id="dl-topic" class="form-select">${TOPICS.map((t) => `<option ${t === f.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+            </div>
+          </div>
+          <div>
+            <div class="flex-between mb-6"><span class="form-label mb-0">안내 문구 (수정 가능)</span><button class="btn btn-xs btn-outline" id="dl-copy">📋 복사</button></div>
+            <textarea id="dl-text" rows="13" class="form-textarea">${esc(directText(f))}</textarea>
+            <button class="btn btn-primary btn-block mt-8" id="dl-send" ${n ? '' : 'disabled'}>🔔 수료자 ${n}명에게 안내 발송</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  function bindDirectLearning(container) {
+    const q = (id) => container.querySelector(id);
+    const read = () => Object.assign(state.direct, { date: q('#dl-date').value, hours: Number(q('#dl-hours').value) || 0, org: q('#dl-org').value, form: q('#dl-form').value, topic: q('#dl-topic').value });
+    ['#dl-date', '#dl-hours', '#dl-org', '#dl-form', '#dl-topic'].forEach((id) => q(id)?.addEventListener('input', () => { read(); q('#dl-text').value = directText(state.direct); }));
+    q('#dl-course')?.addEventListener('change', (e) => { state.direct = directDefaults(e.target.value); renderEsaram(container); window.AI360V5.prependFlowNav(container, 'admin-esaram'); });
+    q('#dl-copy')?.addEventListener('click', () => copyText(q('#dl-text').value, '안내 문구가 복사되었습니다.'));
+    q('#dl-send')?.addEventListener('click', () => {
+      const d = db(); const f = state.direct;
+      const emps = [...new Set(d.completions.filter((c) => c.courseId === f.courseId).map((c) => c.employeeId))];
+      d.notices.unshift({ id: `NTC-DLRN-${f.courseId}-${Date.now()}`, type: 'learning', courseId: f.courseId, employeeIds: emps,
+        title: `[상시학습] 「${f.title}」 직접 등록 안내`, body: q('#dl-text').value, targetType: null, createdAt: Store.nowStr(), readBy: [] });
+      if (!Array.isArray(d.esaram.noticeLog)) d.esaram.noticeLog = [];
+      d.esaram.noticeLog.unshift({ at: Store.nowStr(), course: `${f.title} (직접 등록 안내)`, count: emps.length });
+      Store.addAuditLog('상시학습 직접 등록 안내', `「${f.title}」 수료자 ${emps.length}명`);
+      Store.saveDB(false);
+      showToast(`수료자 ${emps.length}명 알림함에 직접 등록 안내가 발송되었습니다.`, 'success');
+    });
+  }
+
   function renderEsaram(container) {
     const d = db();
     const agg = aggregateLearning();
@@ -633,20 +1211,18 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">행정망 연계 · 확산</span>
-          <h1 class="page-title">e사람 연계 — 상시학습 이수실적 자동 반영</h1>
-          <p class="page-desc">AI 360의 <strong>QR 출석 인증 수료 실적</strong>을 e사람 상시학습(연 ${Ext.ANNUAL_TARGET_HOURS}시간)에 자동 전송하고, e사람 인사정보로 대상자 명단을 동기화하는 연계 구조입니다. <span class="warn-chip">현재는 모의 API</span></p>
+          <span class="section-eyebrow">교육관리 7 · 행정망 연계</span>
+          <h1 class="page-title">상시학습</h1>
+          <p class="page-desc">등록 방법 2가지 — ① 교육생 직접 등록(안내) · ② e사람 자동 연계 <span class="warn-chip">모의 API</span></p>
         </div>
       </div>
 
-      <div class="kpi-grid kpi-grid-4 mb-16">
-        <div class="kpi-card"><div class="kpi-label">상시학습 연간 기준</div><div class="kpi-value">${Ext.ANNUAL_TARGET_HOURS}<small>시간</small></div><div class="kpi-sub">기관별 설정 가능</div></div>
-        <div class="kpi-card"><div class="kpi-label">직원 평균 이수시간</div><div class="kpi-value">${agg.avg}<small>시간</small></div><div class="kpi-sub">AI 360 + e사람 기타 실적</div></div>
-        <div class="kpi-card"><div class="kpi-label">연간 기준 달성자</div><div class="kpi-value">${agg.rate}<small>%</small></div><div class="kpi-sub">${agg.achieved.toLocaleString()}명 / ${d.employees.length.toLocaleString()}명</div></div>
-        <div class="kpi-card highlight"><div class="kpi-label">e사람 미전송 실적</div><div class="kpi-value">${pending.length}<small>건</small></div><div class="kpi-sub">${pendingHours}시간 · 수기 입력 대기분</div></div>
+      <div class="ws-tabs-bar">
+        <button class="ws-tab ${state.esTab === 'direct' ? 'active' : ''}" data-es-tab="direct">① 직접 등록 안내</button>
+        <button class="ws-tab ${state.esTab === 'auto' ? 'active' : ''}" data-es-tab="auto">② e사람 연계 (자동)</button>
       </div>
-
-      <div class="grid-2-cols mb-16">
+      ${state.esTab === 'direct' ? directLearningHTML() : `<div class="es-auto">
+      <div class="mb-16">
         <div class="card">
           <h3 class="mb-8">연계 구조</h3>
           <div class="flow-diagram">
@@ -664,14 +1240,25 @@
             <span class="text-muted">최근 동기화: ${esc(d.esaram.lastEmployeeSync)}</span>
           </div>
         </div>
-        <div class="card">
-          <h3 class="mb-8">상시학습 이수시간 분포 (전 직원)</h3>
-          <div class="hbar-list">
-            ${[['40시간 미만', 0], ['40~60시간', 1], ['60~80시간', 2], ['80시간 이상(달성)', 3]].map(([l, i]) => `
-              <div class="hbar-row"><span class="hbar-label">${l}</span><span class="hbar-track"><span class="hbar-fill ${i === 3 ? 'ok' : ''}" style="width:${(agg.buckets[i] / maxB) * 100}%"></span></span><span class="hbar-val">${agg.buckets[i].toLocaleString()}명</span></div>
-            `).join('')}
+      </div>
+
+      <div class="card mb-16">
+        <div class="card-header">
+          <div>
+            <h3>상시학습 등록 자동 안내</h3>
+            <p class="text-muted">e사람 반영과 동시에 수료자 본인의 AI 360 알림함으로 "상시학습 ○시간 등록 완료" 안내가 자동 발송됩니다.</p>
           </div>
-          <p class="text-muted mt-8">※ e사람 기타 실적(사이버교육 등)은 시연용 가상 수치입니다.</p>
+        </div>
+        <div class="grid-2-cols">
+          <div class="notice-preview">
+            <div class="np-title">🔔 [상시학습] 「(과정명)」 3시간 등록 완료</div>
+            <div class="np-body">AI 360 수료 실적이 e사람 상시학습에 자동 반영되었습니다. 별도로 입력하지 않으셔도 됩니다.</div>
+            <small class="text-muted">교육생 화면 「나의 AI 대시보드」 알림함에 표시</small>
+          </div>
+          <div class="table-wrap" style="max-height:180px;overflow:auto"><table class="data-table">
+            <thead><tr><th>발송일시</th><th>과정</th><th>안내 인원</th></tr></thead>
+            <tbody>${(d.esaram.noticeLog || []).slice(0, 10).map((l) => `<tr><td>${esc(l.at)}</td><td>${esc(l.course)}</td><td class="text-center">${l.count}명</td></tr>`).join('') || '<tr><td colspan="3" class="text-center text-muted">아직 발송 이력이 없습니다. 아래 [일괄 전송] 시 자동 발송됩니다.</td></tr>'}</tbody>
+          </table></div>
         </div>
       </div>
 
@@ -728,14 +1315,19 @@
           </div>
         </div>
       </div>
+      </div>`}
     `;
-    container.querySelector('#btn-esaram-sync').addEventListener('click', () => {
+    container.querySelectorAll('[data-es-tab]').forEach((b) => b.addEventListener('click', () => { state.esTab = b.dataset.esTab; renderEsaram(container); window.AI360V5.prependFlowNav(container, 'admin-esaram'); }));
+    if (state.esTab === 'direct') bindDirectLearning(container);
+    container.querySelector('#btn-esaram-sync')?.addEventListener('click', () => {
       const r = Ext.syncEmployeesFromEsaram();
       showToast(`e사람 인사정보 ${r.count.toLocaleString()}명 동기화 완료 (모의)`, 'success');
     });
     container.querySelector('#btn-esaram-send')?.addEventListener('click', () => {
-      const r = Ext.transferToEsaram(pending.map((c) => c.id));
-      showToast(`수료 실적 ${r.count}건 · ${r.hours}시간이 e사람 상시학습에 반영되었습니다 (모의).`, 'success');
+      const ids = pending.map((c) => c.id);
+      const r = Ext.transferToEsaram(ids);
+      const n = Ext.notifyLearningRegistered(ids);
+      showToast(`수료 실적 ${r.count}건 · ${r.hours}시간이 e사람에 반영되고, 수료자 ${n}명에게 상시학습 등록 안내가 자동 발송되었습니다 (모의).`, 'success');
     });
   }
 
@@ -1081,6 +1673,8 @@
   }
 
   window.AI360AIViews = {
+    openPipeline: () => { state.insTab = 'pipeline'; Store.setActiveMenu('admin-instructors'); },
+    openGuideSend,
     renderAdminAIMenu,
     renderStudentCoach,
     injectStudentCoachBanner,

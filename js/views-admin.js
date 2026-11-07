@@ -59,11 +59,34 @@
   let adminCourseFilter = 'ALL';
   let activeWorkspaceTab = 'qr'; // 'qr' | 'plan' | 'notice' | 'roster' | 'satisfaction' | 'report'
   let rosterSubTab = 'enrolled'; // 'enrolled' | 'unapplied' | 'completed' | 'absent'
+  let wsCollapsed = false;   // v5.3 목록에서 열린 교육 접기
+  let accScrollTo = false;
+  let stageCfg = null; // v5: 교육관리 단계별 화면(수요조사·참석·만족도·결과보고·교재) 설정
+  let lastStageMenu = null;
+  const courseMenuId = () => (stageCfg ? stageCfg.menuId : 'admin-courses');
 
   function renderAdminMenu(menuId, container) {
     switch (menuId) {
       case 'admin-courses':
+        stageCfg = null;
         renderAdminCourses(container);
+        break;
+      case 'edu-demand':
+      case 'edu-attend':
+      case 'edu-satisfaction':
+      case 'edu-report':
+      case 'edu-materials':
+        stageCfg = window.AI360V5.STAGES[menuId];
+        if (lastStageMenu !== menuId) wsCollapsed = false;
+        if (lastStageMenu !== menuId || !stageCfg.tabs.some((t) => t[0] === activeWorkspaceTab)) activeWorkspaceTab = stageCfg.tabs[0][0];
+        lastStageMenu = menuId;
+        renderAdminCourses(container);
+        window.AI360V5.prependFlowNav(container, menuId);
+        break;
+      case 'perf-annual':
+      case 'list-courses':
+      case 'list-completions':
+        window.AI360V5.renderMenu(menuId, container);
         break;
       case 'admin-assessments':
       case 'admin-roster':
@@ -72,12 +95,19 @@
         window.AI360AdminExtraViews.renderAdminExtraMenu(menuId, container);
         break;
       case 'admin-instructors':
+      case 'edu-plan':
       case 'admin-ai-report':
       case 'admin-esaram':
       case 'admin-ai-settings':
         window.AI360AIViews.renderAdminAIMenu(menuId, container);
         break;
+      case 'admin-assistant':
+        window.AI360Assistant.renderPage(container);
+        break;
       case 'admin-dashboard':
+        window.AI360V5.renderFlowDashboard(container);
+        break;
+      case 'admin-edu-status':
       default:
         renderAdminDashboard(container);
         break;
@@ -141,7 +171,7 @@
     });
 
     // 할 일 요약 (안내 미발송 / 결과보고 미작성)
-    const todoUnsent = db.courses.filter((c) => c.status === '등록').length;
+    const todoUnsent = db.courses.filter((c) => ['등록', '안내', '신청 중'].includes(c.status) && !c.noticeSent).length;
     const todoUnreported = db.courses.filter((c) => c.status === '만족도 조사').length;
     const unassignedMgrs = db.org_managers.filter((m) => !m.employeeId).length;
 
@@ -150,8 +180,8 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">총괄 대시보드</span>
-          <h1 class="page-title">AI 360 통합 대시보드</h1>
+          <span class="section-eyebrow">대시보드 2</span>
+          <h1 class="page-title">교육현황 대시보드</h1>
           <p class="page-desc">전 기관 AI 역량 현황 및 집합교육 운영 실적</p>
         </div>
         <div class="head-actions">
@@ -312,7 +342,7 @@
       tr.addEventListener('click', () => {
         const topic = tr.dataset.drillTopic;
         const matched = Store.getDB().courses.find((c) => c.topic === topic);
-        Store.setActiveMenu('admin-courses', matched ? { selectedCourseId: matched.id } : {});
+        Store.setActiveMenu(matched ? window.AI360V5.stageMenuForCourse(matched) : 'list-courses', matched ? { selectedCourseId: matched.id } : {});
       });
     });
 
@@ -323,7 +353,7 @@
       b.addEventListener('click', () => {
         adminCourseFilter = b.dataset.jumpCourseFilter;
         const firstMatch = Store.getDB().courses.find((c) => c.status === adminCourseFilter);
-        Store.setActiveMenu('admin-courses', firstMatch ? { selectedCourseId: firstMatch.id } : {});
+        Store.setActiveMenu(firstMatch ? window.AI360V5.stageMenuForCourse(firstMatch) : 'list-courses', firstMatch ? { selectedCourseId: firstMatch.id } : {});
       });
     });
     container.querySelectorAll('[data-drill-key]').forEach((bar) => {
@@ -349,13 +379,23 @@
   /* =========================================================================
    * 2. 총괄 관리자 — 집합교육 전주기 자동화 관리 (Section 3 핵심!)
    * ========================================================================= */
+  function rerenderCourses(container) {
+    renderAdminCourses(container);
+    if (stageCfg) window.AI360V5.prependFlowNav(container, stageCfg.menuId);
+  }
+
   function renderAdminCourses(container) {
     const db = Store.getDB();
     const session = Store.getSession();
 
-    const filteredCourses = db.courses.filter((c) =>
-      adminCourseFilter === 'ALL' ? true : c.status === adminCourseFilter
-    );
+    const focus = stageCfg && stageCfg.focus;
+    const L = Store.statusLabel;
+    // v5.2: 단계 화면은 해당 단계 상태의 과정만 표시 (상태 단어 = 업무 흐름 단어)
+    const pool = focus ? db.courses.filter((c) => focus.includes(c.status)) : db.courses;
+    const pillLabels = focus ? [...new Set(focus.map(L))] : ['신청 중', '신청 완료', '출석체크', '만족도', '결과보고'];
+    if (adminCourseFilter !== 'ALL' && !pillLabels.includes(adminCourseFilter)) adminCourseFilter = 'ALL';
+    const filteredCourses = pool.filter((c) => adminCourseFilter === 'ALL' || L(c.status) === adminCourseFilter)
+      .slice().sort((a, b) => a.date.localeCompare(b.date));
 
     let selectedId = session.selectedCourseId;
     if (!filteredCourses.some((c) => c.id === selectedId)) {
@@ -368,83 +408,106 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">집합교육 운영</span>
-          <h1 class="page-title">집합교육 통합 관리</h1>
-          <p class="page-desc">등록부터 계획서 작성, QR 출결, 수료 집계 및 결과보고까지 전주기를 관리합니다.</p>
+          <span class="section-eyebrow">${stageCfg ? esc(stageCfg.eyebrow) : '집합교육 운영'}</span>
+          <h1 class="page-title">${stageCfg ? esc(stageCfg.title) : '교육과정 상세 (전체 단계)'}</h1>
+          <p class="page-desc">${stageCfg ? stageCfg.desc : '등록부터 계획서 작성, QR 출결, 수료 집계 및 결과보고까지 전주기를 관리합니다.'}</p>
         </div>
         <div class="head-actions">
-          <button id="btn-export-courses-excel" class="btn btn-outline btn-lg">📥 개설 교육 목록 엑셀 다운로드</button>
-          <button id="btn-open-register-course" class="btn btn-primary btn-lg">+ 신규 집합교육 등록</button>
+          ${stageCfg ? '' : `<button id="btn-export-courses-excel" class="btn btn-outline btn-lg">📥 개설 교육 목록 엑셀 다운로드</button>
+          <button id="btn-open-register-course" class="btn btn-primary btn-lg">+ 신규 집합교육 등록</button>`}
         </div>
       </div>
 
-      <!-- 상태별 필터 탭 -->
-      <div class="status-filter-pills mb-16">
-        <button class="filter-pill ${adminCourseFilter === 'ALL' ? 'active' : ''}" data-crs-filter="ALL">전체 (${db.courses.length})</button>
-        ${['등록', '신청 중', '교육 당일(출석 인증)', '만족도 조사', '결과보고 완료'].map((st) => {
-          const cnt = db.courses.filter((c) => c.status === st).length;
-          return `<button class="filter-pill ${adminCourseFilter === st ? 'active' : ''}" data-crs-filter="${esc(st)}">${esc(st)} (${cnt})</button>`;
-        }).join('')}
-      </div>
-
-      <div class="admin-course-layout">
-        <!-- 좌측 교육 목록 -->
-        <div class="course-list-pane card">
-          <div class="pane-title">개설 교육 목록 (${filteredCourses.length}건)</div>
-          <div class="course-select-list">
-            ${filteredCourses.map((c) => {
-              const todo = Store.getCourseNextTodo(c);
-              const active = c.id === selectedId;
-              return `
-                <div class="course-select-item ${active ? 'active' : ''}" data-select-course="${esc(c.id)}">
-                  <div class="csi-top">
-                    <span class="topic-chip-xs">${esc(c.topic)}</span>
-                    <span class="todo-badge tone-${todo.tone}">${esc(todo.text)}</span>
-                  </div>
-                  <div class="csi-title">${esc(c.title)}</div>
-                  <div class="csi-meta">${esc(c.date)} · 정원 ${c.capacity}명 · ${esc(c.status)}</div>
-                </div>
-              `;
+      <!-- v5.3: 교육 목록(세로) — 하나를 누르면 바로 아래에 상세 내용이 열림 -->
+      <div class="card course-accordion">
+        <div class="course-pick-head">
+          <span class="pane-title">교육 목록 (${filteredCourses.length}건)</span>
+          <div class="status-filter-pills">
+            <button class="filter-pill ${adminCourseFilter === 'ALL' ? 'active' : ''}" data-crs-filter="ALL">전체 (${pool.length})</button>
+            ${pillLabels.map((lb) => {
+              const cnt = pool.filter((c) => L(c.status) === lb).length;
+              return `<button class="filter-pill ${adminCourseFilter === lb ? 'active' : ''}" data-crs-filter="${esc(lb)}">${esc(lb)} (${cnt})</button>`;
             }).join('')}
           </div>
         </div>
-
-        <!-- 우측 선택 교육 전주기 워크스페이스 -->
-        <div class="course-workspace-pane">
-          ${summary ? renderCourseWorkspaceHTML(summary) : '<div class="card">교육 과정을 선택해 주세요.</div>'}
-        </div>
+        ${filteredCourses.map((c) => {
+          const todo = Store.getCourseNextTodo(c);
+          const open = c.id === selectedId && !wsCollapsed && summary;
+          return `
+            <div class="acc-item ${open ? 'open' : ''}">
+              <div class="acc-row" data-select-course="${esc(c.id)}">
+                <span class="acc-caret">${open ? '▾' : '▸'}</span>
+                <span class="acc-title">${esc(c.title)}</span>
+                <span class="acc-meta">📅 ${esc(c.date)} ${esc(c.startTime)}~${esc(c.endTime)}</span>
+                <span class="acc-meta">📍 ${esc(c.place)}</span>
+                <span class="acc-meta">👤 ${esc(c.instructorName)}</span>
+                <span class="status-chip">${esc(L(c.status))}</span>
+                <span class="todo-badge tone-${todo.tone}">${esc(todo.text)}</span>
+              </div>
+              ${open ? `<div class="acc-body">${renderCourseWorkspaceHTML(summary, null, true)}</div>` : ''}
+            </div>`;
+        }).join('') || `<div class="empty-hint">이 단계에 해당하는 교육이 없습니다.${stageCfg && stageCfg.menuId === 'edu-demand' ? ' 「2. 교육계획」에서 과정을 등록하세요.' : ''}</div>`}
       </div>
     `;
 
+    if (accScrollTo) {
+      const row = container.querySelector('.acc-item.open');
+      if (row) { row.scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); }
+      accScrollTo = false;
+    }
     container.querySelector('#btn-export-courses-excel')?.addEventListener('click', exportAdminCoursesToExcel);
     container.querySelector('#btn-open-register-course')?.addEventListener('click', openCourseRegisterModal);
 
     container.querySelectorAll('[data-crs-filter]').forEach((b) => {
       b.addEventListener('click', () => {
         adminCourseFilter = b.dataset.crsFilter;
-        renderAdminCourses(container);
+        rerenderCourses(container);
       });
     });
 
     container.querySelectorAll('[data-select-course]').forEach((el) => {
       el.addEventListener('click', () => {
-        Store.setActiveMenu('admin-courses', { selectedCourseId: el.dataset.selectCourse });
+        const id = el.dataset.selectCourse;
+        if (id === Store.getSession().selectedCourseId) { wsCollapsed = !wsCollapsed; rerenderCourses(container); return; }
+        wsCollapsed = false; accScrollTo = true;
+        Store.setActiveMenu(courseMenuId(), { selectedCourseId: id });
       });
     });
 
-    if (summary) {
+    if (summary && !wsCollapsed && filteredCourses.some((c) => c.id === selectedId)) {
       bindWorkspaceEvents(container, summary);
     }
   }
 
-  function renderCourseWorkspaceHTML(summary) {
+  function renderCourseWorkspaceHTML(summary, stripHTML, compact) {
     const { course } = summary;
-    const stepIdx = COURSE_STATUS_ORDER.indexOf(course.status);
+    const dbx = Store.getDB();
+    const L = Store.statusLabel;
+    const compIds = dbx.completions.filter((c) => c.courseId === course.id).map((c) => c.id);
+    const esaramDone = course.status === '결과보고 완료' && compIds.length > 0 && compIds.every((id) => dbx.esaram && dbx.esaram.transferred[id]);
+    // v5.2 상태 흐름 = 업무 흐름 단어 (교육계획 → 신청 중 → 신청 완료 → 출석체크 → 만족도 → 결과보고 → 상시학습)
+    const LIFE = [['교육계획', null], ['신청 중', '신청 중'], ['신청 완료', '신청 마감'], ['출석체크', '교육 당일(출석 인증)'], ['만족도', '만족도 조사'], ['결과보고', '결과보고 완료'], ['상시학습', '__esaram']];
+    const stepIdx = esaramDone ? 7 : LIFE.findIndex((x) => x[0] === L(course.status));
 
     return `
-      <!-- 상단 과정 헤더 + 7단계 상태 흐름 스텝퍼 -->
-      <div class="card mb-16">
-        <div class="ws-course-head">
+      <!-- 상단: 선택 과정 헤더 (+ 전체 화면에서만 상태 흐름) -->
+      <div class="${compact ? 'acc-head' : 'card'} mb-16">
+        ${compact ? `<div class="acc-head-row">
+          <div class="btn-row">
+            <span class="topic-chip">${esc(course.topic)}</span>
+            ${course.required ? '<span class="req-badge">필수교육</span>' : '<span class="opt-badge">선택교육</span>'}
+            <span class="text-muted">🎯 ${esc(formatTargetSummary(course))} · 정원 ${course.capacity}명</span>
+          </div>
+          <div class="ws-head-actions-row">
+            <div class="ws-quick-stats">
+              <div><small>신청</small><strong>${summary.enrollList.length}명</strong></div>
+              <div><small>출석·수료</small><strong>${summary.completeList.length}명</strong></div>
+              <div><small>만족도</small><strong>${summary.satOverallAvg || '-'}점</strong></div>
+            </div>
+            <button id="btn-delete-course" class="btn btn-sm btn-danger-outline">🗑️ 과정 삭제</button>
+          </div>
+        </div>` : ''}
+        ${compact ? '' : `<div class="ws-course-head">
           <div>
             <div class="btn-row mb-6">
               <span class="topic-chip">${esc(course.topic)}</span>
@@ -471,24 +534,27 @@
 
         <!-- 7단계 상태 흐름 바 (클릭하여 시연 단계 즉시 전환 가능) -->
         <div class="lifecycle-stepper">
-          ${COURSE_STATUS_ORDER.map((st, idx) => `
-            <button class="step-node ${idx < stepIdx ? 'done' : idx === stepIdx ? 'current' : ''}" data-set-course-status="${esc(st)}" title="시연용 상태 전환: ${esc(st)}">
+          ${LIFE.map(([lb, st], idx) => `
+            <button class="step-node ${idx < stepIdx ? 'done' : idx === stepIdx ? 'current' : ''}" ${st === '__esaram' ? 'data-flow-go="admin-esaram"' : st ? `data-set-course-status="${esc(st)}"` : 'disabled'} title="${st === '__esaram' ? '7. 상시학습으로 이동' : st ? '시연용 상태 전환' : '등록 완료'}">
               <span class="step-num">${idx < stepIdx ? '✓' : idx + 1}</span>
-              <span class="step-label">${esc(st)}</span>
+              <span class="step-label">${esc(lb)}</span>
             </button>
           `).join('')}
-        </div>
+        </div>`}
       </div>
 
-      <!-- 워크스페이스 6개 기능 탭 -->
-      <div class="ws-tabs-bar">
+      <!-- 워크스페이스 기능 탭 (v5: 단계 화면은 해당 단계 탭만 표시) -->
+      ${stageCfg ? `<div class="ws-tabs-bar">
+        ${stageCfg.tabs.map(([k, l]) => `<button class="ws-tab ${activeWorkspaceTab === k ? 'active' : ''}" data-ws-tab="${k}">${esc(l)}</button>`).join('')}
+        <span class="ws-tabs-spacer"></span>${window.AI360V5.nextStageButtonHTML(stageCfg.menuId).replace('data-next-stage=', 'data-ws-next=')}
+      </div>` : `<div class="ws-tabs-bar">
         <button class="ws-tab ${activeWorkspaceTab === 'qr' ? 'active' : ''}" data-ws-tab="qr">① QR 코드</button>
         <button class="ws-tab ${activeWorkspaceTab === 'plan' ? 'active' : ''}" data-ws-tab="plan">② 계획서</button>
         <button class="ws-tab ${activeWorkspaceTab === 'notice' ? 'active' : ''}" data-ws-tab="notice">③ 안내 발송</button>
         <button class="ws-tab ${activeWorkspaceTab === 'roster' ? 'active' : ''}" data-ws-tab="roster">④ 출결·수료</button>
         <button class="ws-tab ${activeWorkspaceTab === 'satisfaction' ? 'active' : ''}" data-ws-tab="satisfaction">⑤ 만족도 조사 (${summary.satList.length})</button>
         <button class="ws-tab ${activeWorkspaceTab === 'report' ? 'active' : ''}" data-ws-tab="report">⑥ 결과보고서</button>
-      </div>
+      </div>`}
 
       <div class="card ws-tab-body">
         ${renderWorkspaceTabContent(summary)}
@@ -499,26 +565,37 @@
   function renderWorkspaceTabContent(summary) {
     const { course, docBundle } = summary;
 
+    // v5 단계 전용 탭 (수요조사 응답자·명부 / 교재 관리)
+    const v5tab = window.AI360V5.customTabs[activeWorkspaceTab];
+    if (v5tab) return v5tab.html(summary);
+
     // 탭 1: QR코드 3종
     if (activeWorkspaceTab === 'qr') {
-      const qrSpecs = [
+      const qrTypes = stageCfg && stageCfg.qrTypes;
+      const qrSpecsAll = [
         { type: 'apply', title: '1. 교육 신청 QR', desc: '안내문·포스터 삽입용 — 스캔 시 모바일 교육 신청 화면으로 직결', color: '#1d4ed8' },
         { type: 'attend', title: '2. 현장 출석(장소 인증) QR', desc: '교육장 입구 게시용 — 스캔 즉시 출석 및 수료(' + course.hours + 'h) 자동 처리', color: '#0f766e' },
         { type: 'satisfaction', title: '3. 만족도 조사 QR', desc: '교육 종료 시 스크린 게시용 — 수료자 5문항 만족도 조사(1인 1회)', color: '#4338ca' }
       ];
+      const STAGE_QR_TEXT = {
+        apply: { title: '수요조사(참석 희망) QR', desc: '안내문·포스터·메신저에 삽입 — 스캔 시 모바일 수요조사(참석 신청) 화면으로 연결' },
+        attend: { title: '참석 확인 QR', desc: '교육장 입구 게시 — 사전 신청자는 즉시 출석, 미신청자도 현장 등록 후 출석(' + course.hours + 'h 인정)' },
+        satisfaction: { title: '만족도 조사 QR', desc: '교육 종료 시 스크린 게시 — 참석(출석 인증)한 사람만 응답 가능, 1인 1회' }
+      };
+      const qrSpecs = qrSpecsAll.filter((q) => !qrTypes || qrTypes.includes(q.type)).map((q) => (qrTypes ? Object.assign({}, q, STAGE_QR_TEXT[q.type]) : q));
       return `
         <div class="card-header">
           <div>
-            <h3>등록 즉시 자동 생성된 QR코드 3종</h3>
+            <h3>${qrTypes ? esc(qrSpecs[0].title) : '등록 즉시 자동 생성된 QR코드 3종'}</h3>
             <p class="text-muted">실제 휴대폰 카메라 스캔 호환 표준 QR이며, 발표·시연 시 [스캔 시뮬레이션] 버튼으로 즉시 동작을 확인할 수 있습니다.</p>
           </div>
-          <label class="toggle-inline">
+          <label class="toggle-inline" ${qrTypes && !qrTypes.includes('attend') ? 'style="display:none"' : ''}>
             <input type="checkbox" id="chk-allow-walkin" ${course.allowWalkIn ? 'checked' : ''}>
             <span>미신청자 현장 출석 QR 스캔 시 <strong>현장 신청 후 출석 허용</strong></span>
           </label>
         </div>
 
-        <div class="qr-3-grid">
+        <div class="qr-3-grid ${qrTypes ? 'qr-single' : ''}">
           ${qrSpecs.map((q) => {
             const urlToken = `${location.origin && location.origin !== 'null' ? location.origin + location.pathname : 'https://ai360.motie.go.kr/'}#qr=${q.type}:${course.id}`;
             return `
@@ -743,6 +820,7 @@
               `).join('')}
             </div>
           </div>
+          ${window.AI360V5.rosterUploadHTML(summary)}
         </div>
 
         <div class="a4-preview-wrapper">
@@ -996,7 +1074,7 @@
       const res = Store.deleteCourse(course.id);
       showToast(res.message, res.ok ? 'info' : 'warning');
       if (res.ok) {
-        Store.setActiveMenu('admin-courses');
+        Store.setActiveMenu(courseMenuId());
       }
     });
 
@@ -1006,19 +1084,38 @@
       window.AI360AIViews.draftReport(container, summary);
     });
 
+    // v5 단계 전용 탭 · 명부 업로드 · 다음 단계 버튼
+    const v5tab = window.AI360V5.customTabs[activeWorkspaceTab];
+    if (v5tab) v5tab.bind(container, summary);
+    window.AI360V5.bindRosterUpload(container, summary);
+    window.AI360V5.bindFlowNav(container);
+
     container.querySelectorAll('[data-ws-tab]').forEach((t) => {
       t.addEventListener('click', () => {
         activeWorkspaceTab = t.dataset.wsTab;
-        renderAdminCourses(container);
+        rerenderCourses(container);
       });
     });
 
     container.querySelectorAll('[data-set-course-status]').forEach((stBtn) => {
       stBtn.addEventListener('click', () => {
         Store.updateCourseStatus(course.id, stBtn.dataset.setCourseStatus);
-        showToast(`교육 상태가 「${stBtn.dataset.setCourseStatus}」(으)로 전환되었습니다.`, 'info');
+        showToast(`교육 상태: 「${Store.statusLabel(stBtn.dataset.setCourseStatus)}」`, 'info');
       });
     });
+    container.querySelectorAll('.lifecycle-stepper [data-flow-go]').forEach((b) => b.addEventListener('click', () => Store.setActiveMenu(b.dataset.flowGo)));
+    // 다음 단계: 같은 과정을 그대로 들고, 필요하면 상태를 다음 단계로 넘김
+    container.querySelectorAll('[data-ws-next]').forEach((b) => b.addEventListener('click', () => {
+      const next = b.dataset.wsNext;
+      const need = { 'edu-attend': '신청 마감', 'edu-satisfaction': '만족도 조사', 'edu-report': '만족도 조사', 'admin-esaram': '결과보고 완료' }[next];
+      const ORDER = COURSE_STATUS_ORDER;
+      if (need && ORDER.indexOf(course.status) < ORDER.indexOf(need)) {
+        Store.updateCourseStatus(course.id, need);
+        showToast(`「${course.title}」 → ${Store.statusLabel(need)}`, 'info');
+      }
+      Store.setActiveMenu(next, { selectedCourseId: course.id });
+      window.scrollTo({ top: 0 });
+    }));
 
     // QR 탭 이벤트
     container.querySelector('#chk-allow-walkin')?.addEventListener('change', (e) => {
@@ -1116,7 +1213,7 @@
     container.querySelectorAll('[data-roster-sub]').forEach((b) => {
       b.addEventListener('click', () => {
         rosterSubTab = b.dataset.rosterSub;
-        renderAdminCourses(container);
+        rerenderCourses(container);
       });
     });
 
@@ -1400,7 +1497,7 @@
       adminCourseFilter = 'ALL';
       activeWorkspaceTab = 'qr';
       window.AI360App.closeModal();
-      Store.setActiveMenu('admin-courses', { selectedCourseId: created.id });
+      Store.setActiveMenu('edu-demand', { selectedCourseId: created.id });
       showToast(`「${created.title}」 등록 완료! QR 3종·계획서·안내문이 자동 생성되었습니다.`, 'success');
     });
   }

@@ -23,6 +23,7 @@
       { id: 'student-qr', icon: '📱', label: 'QR 출석 · 만족도' },
       { id: 'student-assessment', icon: '🧭', label: 'AI 역량 진단' },
       { id: 'student-ai-coach', icon: '🤖', label: 'AI 학습 코치' },
+      { id: 'student-materials', icon: '📘', label: '교재 확인' },
       { id: 'student-growth', icon: '📈', label: '나의 AI 성장 기록' }
     ],
     manager: [
@@ -31,16 +32,28 @@
       { id: 'mgr-reminders', icon: '📣', label: '미이수 · 미응답 독려' }
     ],
     admin: [
-      { id: 'admin-dashboard', icon: '🏛️', label: '1. 통합 대시보드' },
-      { id: 'admin-courses', icon: '⚡', label: '2. 집합교육 관리 (자동화)' },
-      { id: 'admin-assessments', icon: '🧭', label: '3. 역량 진단 회차 관리' },
-      { id: 'admin-roster', icon: '🗂️', label: '4. 명단 관리 (엑셀)' },
-      { id: 'admin-managers', icon: '🛡️', label: '5. 담당자 지정' },
-      { id: 'admin-analytics', icon: '📑', label: '6. 성과 분석 · 보고' },
-      { id: 'admin-instructors', icon: '🎤', label: '7. 강사 섭외 · 관리 (AI)' },
-      { id: 'admin-ai-report', icon: '📝', label: '8. AI 보고 비서' },
-      { id: 'admin-esaram', icon: '🔗', label: '9. e사람 연계 (상시학습)' },
-      { id: 'admin-ai-settings', icon: '⚙️', label: '10. AI 모델 연결 설정' }
+      { section: '대시보드' },
+      { id: 'admin-dashboard', icon: '🧭', label: '1. 업무절차 대시보드' },
+      { id: 'admin-edu-status', icon: '🏛️', label: '2. 교육현황 대시보드' },
+      { id: 'admin-assistant', icon: '🤖', label: '3. AI 업무비서' },
+      { section: '교육관리' },
+      { id: 'admin-instructors', icon: '🎤', label: '1. 강사섭외' },
+      { id: 'edu-plan', icon: '🗒️', label: '2. 교육계획' },
+      { id: 'edu-demand', icon: '📝', label: '3. 수요조사' },
+      { id: 'edu-attend', icon: '📍', label: '4. 출석체크' },
+      { id: 'edu-satisfaction', icon: '💬', label: '5. 만족도' },
+      { id: 'edu-report', icon: '📄', label: '6. 결과보고' },
+      { id: 'admin-esaram', icon: '🔗', label: '7. 상시학습' },
+      { section: '성과관리' },
+      { id: 'admin-assessments', icon: '🧭', label: '1. 역량진단 (연 1회)' },
+      { id: 'perf-annual', icon: '📊', label: '2. 연간 교육현황' },
+      { id: 'admin-ai-report', icon: '🤖', label: '3. AI 교육성과 보고비서' },
+      { section: '목록관리' },
+      { id: 'admin-roster', icon: '🗂️', label: '1. 교육생 목록' },
+      { id: 'list-courses', icon: '📋', label: '2. 교육과정 목록' },
+      { id: 'list-completions', icon: '🎓', label: '3. 교육 수료생 목록' },
+      { id: 'admin-ai-settings', icon: '⚙️', label: '4. AI 모델 연결 설정' },
+      { id: 'admin-managers', icon: '🛡️', label: '5. 담당자 지정' }
     ]
   };
 
@@ -230,11 +243,6 @@
         <button id="btn-sidebar-close" class="sidebar-close-btn" aria-label="메뉴 닫기">✕</button>
       </div>
 
-      <!-- 플랫폼 특장점 소개 배너 버튼 (사이드바 최상단) -->
-      <button id="side-btn-intro" class="btn btn-outline btn-block ${session.activeMenu === 'platform-intro' ? 'btn-primary' : ''}" style="display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;">
-        ✨ AI 360 핵심 특장점 소개
-      </button>
-
       <div class="sidebar-profile-card">
         <div class="sp-role-row">
           <span class="sp-role-badge role-${esc(session.role)}">${esc(roleMeta.badge)}</span>
@@ -271,7 +279,7 @@
       </div>
 
       <nav class="sidebar-nav-list">
-        ${menuItems.map((m) => `
+        ${menuItems.map((m) => m.section ? `<div class="side-nav-section">${esc(m.section)}</div>` : `
           <button class="side-nav-btn ${session.activeMenu === m.id ? 'active' : ''}" data-side-menu="${esc(m.id)}">
             <span class="nav-ico">${m.icon}</span>
             <span class="nav-label-txt">${esc(m.label)}</span>
@@ -341,10 +349,10 @@
       ];
     } else if (session.role === 'admin') {
       tabs = [
-        { id: 'admin-dashboard', icon: '🏛️', label: '대시보드' },
-        { id: 'admin-courses', icon: '⚡', label: '교육관리' },
-        { id: 'admin-assessments', icon: '🧭', label: '진단회차' },
-        { id: 'admin-analytics', icon: '📑', label: '성과분석' },
+        { id: 'admin-dashboard', icon: '🧭', label: '대시보드' },
+        { id: 'admin-instructors', icon: '🎤', label: '교육관리' },
+        { id: 'perf-annual', icon: '📊', label: '성과관리' },
+        { id: 'list-courses', icon: '📋', label: '목록관리' },
         { id: 'menu-more', icon: '☰', label: '전체' }
       ];
     } else {
@@ -391,214 +399,129 @@
    * 1. AI 360 플랫폼 핵심 특장점 소개 페이지 렌더링
    * ========================================================================= */
   function renderPlatformIntro(container) {
+    const SV = (window.AI360V5 && window.AI360V5.SAVING) || [];
+    const before = SV.reduce((x, r) => x + r[2], 0);
+    const after = SV.reduce((x, r) => x + r[3], 0);
+    const h = (m) => Math.round(m / 6) / 10;
+    const pct = before ? Math.round((1 - after / before) * 100) : 0;
+    const card = (badge, cls, icon, title, desc, bullets, nav, btn) => `
+      <div class="intro-feat-card">
+        <span class="intro-feat-badge ${cls}">${badge}</span>
+        <div class="intro-feat-icon">${icon}</div>
+        <h3 class="intro-feat-title">${title}</h3>
+        <p class="intro-feat-desc">${desc}</p>
+        <ul class="intro-feat-bullets">${bullets.map((x) => `<li>${x}</li>`).join('')}</ul>
+        <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="${nav}">${btn} →</button>
+      </div>`;
     container.innerHTML = `
       <div class="intro-container">
-        <!-- 상단 히어로 배너 -->
         <div class="intro-hero">
-          <div class="intro-hero-tag">
-            <span>✨</span> 공공부문 AI 역량 전주기 통합 운영 솔루션
-          </div>
-          <h1 class="intro-hero-title">
-            AI 역량의 시작부터 성장까지, <span>AI 360°</span>
-          </h1>
+          <div class="intro-hero-tag"><span>✨</span> 공공기관 AI 역량 전주기 관리 플랫폼</div>
+          <h1 class="intro-hero-title">AI 역량의 시작부터 성장까지, <span>AI 360°</span></h1>
           <p class="intro-hero-desc">
-            흩어진 단발성 교육을 <strong>「진단 → 맞춤 교육 → 피드백」</strong> 하나의 흐름으로 묶는 공공기관 AI 역량 관리 플랫폼입니다.<br>
-            교육생에게는 <strong>AI 학습 코치</strong>가 진단을 해석해 학습경로를 제시하고, 교육 담당자에게는 <strong>강사 섭외부터 현황 관리·보고서 작성까지</strong> 생성형 AI가 초안을 만들어 줍니다.
+            교육생에게는 <strong>진단 → 맞춤 교육 → 피드백</strong>을, 교육 담당자에게는 <strong>강사섭외부터 현황관리·보고까지</strong> 한 흐름으로.<br>
+            반복되는 행정은 QR·자동화가, 판단이 필요한 문서는 생성형 AI가 초안을 만듭니다.
           </p>
-
           <div class="intro-hero-stats">
-            <div class="intro-stat-item">
-              <div class="intro-stat-num">85% ↓</div>
-              <div class="intro-stat-lbl">교육 기획·안내·보고 행정 소요시간 대폭 단축</div>
-            </div>
-            <div class="intro-stat-item">
-              <div class="intro-stat-num">100%</div>
-              <div class="intro-stat-lbl">종이 없는 모바일 QR 출결·만족도 원터치 디지털화</div>
-            </div>
-            <div class="intro-stat-item">
-              <div class="intro-stat-num">+6.8점 ↑</div>
-              <div class="intro-stat-lbl">교육 수료자 하반기 AI 역량 상승 정량 입증</div>
-            </div>
+            <div class="intro-stat-item"><div class="intro-stat-num">${h(before)}h → ${h(after)}h</div><div class="intro-stat-lbl">교육 1과정 담당자 업무시간 (▼${pct}%, 추정)</div></div>
+            <div class="intro-stat-item"><div class="intro-stat-num">0장</div><div class="intro-stat-lbl">종이 명부·설문지 — 신청·출석·만족도 모두 QR</div></div>
+            <div class="intro-stat-item"><div class="intro-stat-num">+6.8점</div><div class="intro-stat-lbl">교육 수료자 하반기 AI 역량 상승</div></div>
           </div>
         </div>
 
-        <!-- v4 생성형 AI 핵심 기능 -->
+        <!-- 1. 담당자: 업무가 이렇게 줄어든다 -->
+        <div class="card p-20 mb-16">
+          <div class="card-header mb-12">
+            <div>
+              <span class="section-eyebrow">교육 담당자</span>
+              <h2 class="intro-h2">교육 1건, 7단계 업무가 이렇게 줄어듭니다</h2>
+            </div>
+            <button class="btn btn-ai" data-intro-nav="admin-dashboard">업무절차 대시보드 →</button>
+          </div>
+          <div class="intro-steps">
+            ${SV.map(([id, lb, b, a, from, to], i) => `
+              <button class="intro-step" data-intro-nav="${id}">
+                <span class="is-no">${i + 1}</span>
+                <strong>${lb}</strong>
+                <span class="is-time"><s>${h(b)}h</s> → <b>${a < 60 ? a + '분' : h(a) + 'h'}</b></span>
+                <small>${to}</small>
+              </button>`).join('')}
+          </div>
+        </div>
+
+        <!-- 1-2. 교육현황 자동관리 대시보드 -->
+        ${(() => {
+          const d = Store.getDB();
+          const ys = d.courses.filter((c) => (c.date || '').startsWith('2026'));
+          const sums = ys.map((c) => Store.getCourseSummary(c.id));
+          const enr = sums.reduce((x, s) => x + s.enrollList.length, 0);
+          const comp = sums.reduce((x, s) => x + s.completeList.length, 0);
+          const sat = sums.filter((s) => s.satList.length);
+          const satAvg = sat.length ? (sat.reduce((x, s) => x + Number(s.satOverallAvg), 0) / sat.length).toFixed(2) : '-';
+          const pts = [
+            ['🔄', '입력 없이 실시간 집계', 'QR 신청·출석·만족도가 쌓이는 즉시 현황판에 반영 — 엑셀 취합 0회'],
+            ['🏢', '조직별 드릴다운', '기관 → 실·국 → 부서로 눌러 들어가며 역량·이수율 비교'],
+            ['📈', '추이 · 분포 자동 차트', '월별 수료·만족도 추이, 역량 등급 분포를 자동으로 그림'],
+            ['📄', '보고서 원클릭', '기간 지정 PDF · 엑셀 다운로드, 기관장 1페이지 보고서']
+          ];
+          return `
+        <div class="card p-20 mb-16">
+          <div class="card-header mb-12">
+            <div>
+              <span class="section-eyebrow">교육 담당자 · 현황 관리</span>
+              <h2 class="intro-h2">교육현황 자동관리 대시보드</h2>
+            </div>
+            <button class="btn btn-outline" data-intro-nav="admin-edu-status">교육현황 대시보드 →</button>
+          </div>
+          <div class="intro-live">
+            <div><small>올해 운영 과정</small><strong>${ys.length}</strong></div>
+            <div><small>신청</small><strong>${enr.toLocaleString()}</strong></div>
+            <div><small>수료</small><strong>${comp.toLocaleString()}</strong></div>
+            <div><small>이수율</small><strong>${enr ? Math.round(comp / enr * 1000) / 10 : 0}%</strong></div>
+            <div><small>평균 만족도</small><strong>${satAvg}</strong></div>
+            <span class="intro-live-tag">● 지금 데이터로 자동 계산</span>
+          </div>
+          <div class="intro-points">
+            ${pts.map(([i, t, x]) => `<div class="intro-point"><span>${i}</span><div><strong>${t}</strong><small>${x}</small></div></div>`).join('')}
+          </div>
+        </div>`;
+        })()}
+
+        <!-- 2. 생성형 AI -->
         <div class="card p-20 mb-16">
           <div class="card-header mb-16">
             <div>
               <span class="section-eyebrow">생성형 AI · 모델 비종속 · 근거 표시</span>
-              <h2 style="margin:0;font-size:20px;font-weight:800;color:var(--navy-900);">교육 담당자의 일을 덜어주는 생성형 AI 6대 기능</h2>
+              <h2 class="intro-h2">담당자의 일을 덜어주는 AI</h2>
             </div>
             <span class="badge-subtle">Gemma · EXAONE · GPT-OSS · HyperCLOVA X · Solar 교체 가능 / 키 없이도 내장 엔진 구동</span>
           </div>
           <div class="intro-features-grid">
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge blue">담당자 핵심</span>
-              <div class="intro-feat-icon">🎤</div>
-              <h3 class="intro-feat-title">AI 강사 추천 · 섭외 자동화</h3>
-              <p class="intro-feat-desc">교육 주제만 고르면 강사풀에서 후보를 점수화해 근거와 함께 추천하고, 섭외 요청문까지 AI가 작성합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>주제 적합·강의 만족도·재초빙 의향·일정·비용 100점 평가</li>
-                <li>섭외 요청 → 수락 → 확정 → 강의 → 평가 칸반 관리</li>
-                <li>강의 후 평가가 누적되어 다음 추천이 더 정확해짐</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="admin-instructors">강사 섭외 체험 →</button>
-            </div>
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge green">피드백 자동화</span>
-              <div class="intro-feat-icon">💬</div>
-              <h3 class="intro-feat-title">만족도 주관식 의견 AI 요약</h3>
-              <p class="intro-feat-desc">수십 건의 자유의견을 잘된 점·개선 요청·차기 조치 제안으로 즉시 정리합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>개선 요청을 빈도순으로 집계, 대표 의견 인용</li>
-                <li>결과보고서 「시사점」에 자동 반영</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="admin-courses">만족도 요약 체험 →</button>
-            </div>
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge amber">보고 체계</span>
-              <div class="intro-feat-icon">📝</div>
-              <h3 class="intro-feat-title">결과보고서 · 기관장 보고 AI 초안</h3>
-              <p class="intro-feat-desc">실적·만족도·진단 데이터를 근거로 결과보고서 3개 항목과 기관장 1페이지 보고를 초안으로 작성합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>근거 데이터 펼쳐보기로 수치 검증</li>
-                <li>담당자 검토 후 A4 인쇄 · PDF 저장</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="admin-ai-report">AI 보고 비서 체험 →</button>
-            </div>
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge purple">교육생 맞춤</span>
-              <div class="intro-feat-icon">🤖</div>
-              <h3 class="intro-feat-title">AI 학습 코치</h3>
-              <p class="intro-feat-desc">개인 진단 결과를 해석하고 지금 신청 가능한 과정으로 3단계 학습경로를 제시합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>보완 영역 연계 → 심화 단계까지 경로화</li>
-                <li>상시학습 80시간 달성 계획 자동 계산</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="student-ai-coach">AI 학습 코치 체험 →</button>
-            </div>
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge indigo">행정망 연계</span>
-              <div class="intro-feat-icon">🔗</div>
-              <h3 class="intro-feat-title">e사람 상시학습 자동 반영</h3>
-              <p class="intro-feat-desc">QR 출석 인증 수료 실적을 e사람 상시학습에 자동 전송하는 연계 구조(모의 API)를 갖췄습니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>교육생·담당자 수기 입력 0건</li>
-                <li>인사정보 동기화로 명단 엑셀 업로드 생략</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="admin-esaram">e사람 연계 보기 →</button>
-            </div>
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge blue">확산 · 이식성</span>
-              <div class="intro-feat-icon">⚙️</div>
-              <h3 class="intro-feat-title">모델 비종속 AI 엔진</h3>
-              <p class="intro-feat-desc">OpenAI 호환 규격 하나로 어떤 모델이든 주소만 바꿔 연결하고, 두 모델 결과를 나란히 비교 검증합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>연결 실패 시 내장 엔진 자동 대체 → 서비스 무중단</li>
-                <li>성명 등 식별정보는 AI에 미전송</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="admin-ai-settings">AI 모델 설정 보기 →</button>
-            </div>
+            ${card('NEW · 대화형', 'purple', '🤖', 'AI 업무비서', '말로 시키면 데이터를 찾아 정리하고 실행 버튼까지 준비합니다.', ['"오늘 할 일 알려줘" · "미신청자 독려해줘"', '강사 추천 → 섭외 요청 등록, 결과보고서 초안', '실행은 항상 담당자가 확인 후 클릭'], 'admin-assistant', 'AI 업무비서 체험')}
+            ${card('강사섭외', 'blue', '🎤', 'AI 강사 추천 · 안내 문구', '주제·시기만 고르면 강사풀에서 근거와 함께 추천합니다.', ['강사풀 체크 또는 AI 추천 → [선택] → 섭외 요청', '행정망 메신저 · 공직자 통합메일 문구 자동 작성', '강의 후 평가가 쌓여 추천이 정확해짐'], 'admin-instructors', '강사섭외 체험')}
+            ${card('교육계획', 'indigo', '🗒️', '교육계획서 AI 초안', '섭외 정보와 역량진단 결과로 계획서를 쓰고 바로 교육으로 등록합니다.', ['시간표·운영방법·기대효과 자동 구성', '등록 즉시 QR 3종·안내문·결과보고 틀 생성'], 'edu-plan', '교육계획 체험')}
+            ${card('피드백 · 보고', 'green', '📝', '만족도 요약 · 결과보고 초안', '자유의견을 개선 요청별로 묶고, 실적과 함께 결과보고서를 씁니다.', ['근거 데이터 펼쳐보기로 수치 검증', '연간 현황 · 기관장 보고 문서까지'], 'edu-report', '결과보고 체험')}
+            ${card('교육생', 'amber', '🧭', 'AI 학습 코치', '개인 진단 결과를 해석해 지금 신청할 과정으로 3단계 학습경로를 제시합니다.', ['보완 영역 → 심화 단계까지 경로화', '상시학습 80시간 달성 계획'], 'student-ai-coach', 'AI 학습 코치 체험')}
+            ${card('확산 · 이식성', 'blue', '⚙️', '모델 비종속 AI 엔진', 'OpenAI 호환 규격 하나로 어떤 모델이든 주소만 바꿔 연결합니다.', ['연결 실패 시 내장 엔진 자동 대체 → 무중단', '성명 등 식별정보는 AI에 보내지 않음'], 'admin-ai-settings', 'AI 모델 설정 보기')}
           </div>
         </div>
 
-        <!-- 5대 핵심 특장점 상세 카드 그리드 -->
+        <!-- 3. 기반 -->
         <div class="card p-20">
           <div class="card-header mb-16">
             <div>
-              <span class="section-eyebrow">핵심 차별화 포인트</span>
-              <h2 style="margin:0;font-size:20px;font-weight:800;color:var(--navy-900);">AI 360 플랫폼 5대 핵심 특장점</h2>
+              <span class="section-eyebrow">공공기관 운영 기반</span>
+              <h2 class="intro-h2">진단부터 상시학습까지, 끊기지 않게</h2>
             </div>
-            <span class="badge-subtle">공공기관 행정 최적화 설계</span>
           </div>
-
           <div class="intro-features-grid">
-            <!-- 1. 집합교육 전주기 자동화 -->
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge blue">핵심 기능 1순위</span>
-              <div class="intro-feat-icon">⚡</div>
-              <h3 class="intro-feat-title">1. 집합교육 전주기 원스톱 자동화</h3>
-              <p class="intro-feat-desc">단 1회 과정 등록으로 기획부터 결과보고까지 8단계 행정 업무가 즉시 자동 생성됩니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>신청 · 출석 · 만족도 전용 QR 3종 자동 발급</li>
-                <li>교육 계획서 &amp; 시행 안내문 A4 공문서 즉시 렌더링</li>
-                <li>현장 출석 QR 스캔 즉시 1인 1회 수료 자동 인정</li>
-                <li>사진 4장 첨부 지원 실시간 결과보고서 A4 자동 편성</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="admin-courses">집합교육 자동화 체험 →</button>
-            </div>
-
-            <!-- 2. AI 역량 진단 & 맞춤 추천 -->
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge green">데이터 기반 육성</span>
-              <div class="intro-feat-icon">🧭</div>
-              <h3 class="intro-feat-title">2. 7개 영역 진단 &amp; 맞춤 교육 추천</h3>
-              <p class="intro-feat-desc">공공 실무에 특화된 7개 영역 정밀 자가진단을 통해 개인별 강점과 보완점을 다각도로 진단합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>기획·데이터·도구·윤리 등 7축 방사형(레이더) 시각화</li>
-                <li>취약 역량을 보완할 수 있는 최적 집합교육 자동 매칭</li>
-                <li>상·하반기 회차별 역량 점수 성장 추이 트래킹</li>
-                <li>개인별 맞춤 추천 알고리즘 탑재</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="student-assessment">AI 역량 진단 체험 →</button>
-            </div>
-
-            <!-- 3. 5단계 행정 권한 체계 -->
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge indigo">보안 &amp; 거버넌스</span>
-              <div class="intro-feat-icon">🛡️</div>
-              <h3 class="intro-feat-title">3. 5단계 공공 다차원 권한 체계</h3>
-              <p class="intro-feat-desc">교육생(개인)부터 총괄 관리자까지 정부 조직 체계에 완벽히 부합하는 스코프 격리를 제공합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>교육생 / 부서 / 실·국 / 소속기관 / 총괄관리자 5단계</li>
-                <li>상위 조직은 하위 단위 비교 가능, 타 조직 비공개 보안</li>
-                <li>담당자 본인의 「나의 화면(교육생)」 원터치 전환 지원</li>
-                <li>미이수자 맞춤 독려 문자/알림 발송 센터 탑재</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="mgr-overview">조직 관리 화면 체험 →</button>
-            </div>
-
-            <!-- 4. 성과 실증 & A4 공문서 출력 -->
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge amber">성과 입증 &amp; 다운로드</span>
-              <div class="intro-feat-icon">📊</div>
-              <h3 class="intro-feat-title">4. 성과 실증 &amp; 캘린더 대시보드 다운로드</h3>
-              <p class="intro-feat-desc">교육 수료 전·후 역량 점수 상승 효과를 데이터로 실증하고, 캘린더 기간 설정 대시보드 및 기관장 보고서 PDF 다운로드를 지원합니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>수료 과정 수와 하반기 역량 상승 간 인과관계 실증 (+6.8점)</li>
-                <li>캘린더 날짜 범위 지정 기반 맞춤 PDF 직접 다운로드</li>
-                <li>A4 규격 기관장 보고용 1페이지 요약 인쇄 및 PDF 저장</li>
-                <li>전사 교육 실적 및 감사 로그 엑셀(.xlsx) 내보내기</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="admin-analytics">성과 보고서 보기 →</button>
-            </div>
-
-            <!-- 5. 모바일 네이티브 반응형 웹앱 -->
-            <div class="intro-feat-card">
-              <span class="intro-feat-badge purple">모바일 퍼스트</span>
-              <div class="intro-feat-icon">📱</div>
-              <h3 class="intro-feat-title">5. 모바일 네이티브 반응형 웹앱</h3>
-              <p class="intro-feat-desc">별도 앱 설치 없이 스마트폰 브라우저에서 네이티브 앱과 동일한 반응형 사용성을 누릴 수 있습니다.</p>
-              <ul class="intro-feat-bullets">
-                <li>엄지손가락 조작 최적화 하단 탭 바 (Bottom Navigation)</li>
-                <li>좌측 슬라이딩 오프캔버스 드로어 &amp; 빠른 권한 전환</li>
-                <li>현장에서 카메라로 QR 스캔 후 3초 만에 출석·만족도 완료</li>
-                <li>PC, 태블릿, 모바일 전 화면 완벽 호환</li>
-              </ul>
-              <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="student-qr">QR 출석 체험하기 →</button>
-            </div>
-
-            <!-- 6. 빠른 시연 바로가기 안내 -->
-            <div class="intro-feat-card" style="background:linear-gradient(180deg,#f8fafc 0%,#eff6ff 100%);border-color:#bfdbfe;">
-              <span class="intro-feat-badge blue">원클릭 시연</span>
-              <div class="intro-feat-icon">🎯</div>
-              <h3 class="intro-feat-title">발표·보고 시연 가이드</h3>
-              <p class="intro-feat-desc">상단 글로벌 바의 <strong>[🎯 시연 가이드]</strong>를 클릭하시면 6단계 핵심 시연 시나리오를 원클릭으로 직접 확인하실 수 있습니다.</p>
-              <div class="mt-auto">
-                <button id="btn-intro-open-guide" class="btn btn-primary btn-block mb-8">🎯 시연 시나리오 가이드 열기</button>
-                <button id="btn-intro-go-dash" class="btn btn-outline btn-block">🏠 메인 대시보드로 복귀</button>
-              </div>
-            </div>
+            ${card('진단', 'green', '📊', '7개 영역 AI 역량진단 (연 1회)', '개인 강점·보완점을 진단하고 맞춤 과정을 연결합니다.', ['레이더 차트 · 회차별 성장 추이', '진단 결과 → 강사 추천·교육계획 근거'], 'student-assessment', 'AI 역량진단 체험')}
+            ${card('행정망 연계', 'indigo', '🔗', '상시학습 2가지 등록', '직접 등록 안내와 e사람 자동 반영을 모두 지원합니다.', ['수료 즉시 e사람 반영(모의 API) · 자동 안내', '교재는 공개 즉시 교육생 「교재 확인」에'], 'admin-esaram', '상시학습 보기')}
+            ${card('권한 · 모바일', 'purple', '🛡️', '5단계 권한 · 모바일 QR', '교육생부터 총괄관리자까지 조직 범위를 나누고, 앱 설치 없이 휴대폰으로 씁니다.', ['부서·실국·소속기관 담당자 독려 기능', 'QR 스캔 3초 만에 출석·만족도'], 'student-qr', 'QR 출석 체험')}
+          </div>
+          <div class="intro-guide-row">
+            <button id="btn-intro-open-guide" class="btn btn-primary">🎯 시연 시나리오 가이드</button>
+            <button id="btn-intro-go-dash" class="btn btn-outline">🏠 메인 대시보드로</button>
           </div>
         </div>
       </div>
@@ -608,7 +531,7 @@
     container.querySelectorAll('[data-intro-nav]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetMenu = btn.dataset.introNav;
-        if (targetMenu.startsWith('admin-')) {
+        if (/^(admin|edu|perf|list)-/.test(targetMenu)) {
           Store.switchRole('admin');
           Store.setActiveMenu(targetMenu);
         } else if (targetMenu.startsWith('mgr-')) {
@@ -1504,11 +1427,19 @@
         <button class="modal-close-btn" data-close-modal="1">✕</button>
       </div>
       <div class="modal-body guide-steps-list">
+        <div class="guide-step-card" style="border-color:#a7f3d0;background:#ecfdf5">
+          <div class="gs-num">START</div>
+          <div class="gs-body">
+            <h4>[교육 담당자] 업무가 이렇게 줄어든다 — 업무절차 대시보드 · AI 업무비서</h4>
+            <p>교육 1과정 담당자 업무 48시간 → 약 3시간. AI 업무비서에게 "오늘 할 일 알려줘", "바이브코딩 12월 강사 추천해줘"처럼 말로 시키면 조회·초안·실행 버튼까지 준비합니다.</p>
+          </div>
+          <button class="btn btn-sm btn-primary" data-guide-act="start">업무 절감 보기 →</button>
+        </div>
         <div class="guide-step-card" style="border-color:#c7d2fe;background:#f5f7ff">
           <div class="gs-num">AI ①</div>
           <div class="gs-body">
-            <h4>[교육 담당자] 교육 주제 → AI 강사 추천 → 섭외 요청문 자동 작성 → 칸반 관리</h4>
-            <p>주제 「바이브코딩」·12월을 선택해 강사 후보 점수와 근거를 확인하고, 1순위 강사 섭외 요청문을 AI로 작성·등록합니다.</p>
+            <h4>[교육 담당자] 강사풀(강사추천 AI) → 선택 → 섭외 요청 → 확정 → 교육계획</h4>
+            <p>주제 「바이브코딩」·12월로 AI 추천 의견과 순위를 확인하고, 강사를 선택해 섭외 요청 메일을 AI로 작성합니다. 확정 시 안내문 발송, 교육계획서 초안까지 이어집니다.</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="ai1">강사 섭외 →</button>
         </div>
@@ -1592,12 +1523,16 @@
       b.addEventListener('click', () => {
         const act = b.dataset.guideAct;
         closeModal();
-        if (act === 'ai1') {
+        if (act === 'start') {
+          Store.switchRole('admin');
+          Store.setActiveMenu('admin-dashboard');
+          setTimeout(() => window.AI360Assistant && window.AI360Assistant.open(), 400);
+        } else if (act === 'ai1') {
           Store.switchRole('admin');
           Store.setActiveMenu('admin-instructors');
         } else if (act === 'ai2') {
           Store.switchRole('admin');
-          Store.setActiveMenu('admin-courses', { selectedCourseId: 'CRS-002' });
+          Store.setActiveMenu('edu-satisfaction', { selectedCourseId: 'CRS-002' });
           setTimeout(() => {
             document.querySelector('[data-ws-tab="satisfaction"]')?.click();
             setTimeout(() => document.querySelector('#btn-ai-sat-summary')?.click(), 80);
@@ -1607,15 +1542,15 @@
           Store.setActiveMenu('student-ai-coach');
         } else if (act === 'step1') {
           Store.switchRole('admin');
-          Store.setActiveMenu('admin-courses', { selectedCourseId: 'CRS-011' });
+          Store.setActiveMenu('edu-demand', { selectedCourseId: 'CRS-011' });
           window.AI360AdminViews.openCourseRegisterModal();
         } else if (act === 'step2') {
           Store.switchRole('admin');
-          Store.setActiveMenu('admin-courses', { selectedCourseId: 'CRS-008' });
+          Store.setActiveMenu('edu-attend', { selectedCourseId: 'CRS-008' });
           openQRSimulatorModal('CRS-008', 'attend', 'EMP-0085');
         } else if (act === 'step3') {
           Store.switchRole('admin');
-          Store.setActiveMenu('admin-courses', { selectedCourseId: 'CRS-007' });
+          Store.setActiveMenu('edu-report', { selectedCourseId: 'CRS-007' });
           setTimeout(() => {
             document.querySelector('[data-ws-tab="report"]')?.click();
           }, 50);
@@ -1625,7 +1560,7 @@
           Store.switchRole('bureau', 'EMP-0053');
         } else if (act === 'step6') {
           Store.switchRole('admin');
-          Store.setActiveMenu('admin-analytics');
+          Store.setActiveMenu('perf-annual');
         }
       });
     });

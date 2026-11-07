@@ -330,14 +330,14 @@
       label: 'AI 강사 추천 사유',
       instruction:
         '교육 주제에 맞는 강사 후보 순위와 점수 근거를 바탕으로 담당자에게 추천 의견을 작성하십시오.\n' +
-        '구성: ■ 추천 결론(1순위와 핵심 이유 2개) / ■ 2·3순위 비교(장단점) / ■ 섭외 시 유의사항. 성명 대신 "1순위 후보"처럼 지칭해도 됩니다. 12줄 이내.',
+        '구성: ■ 추천 결론(1순위와 핵심 이유 2개) / ■ 2·3순위 비교(장단점) / ■ 섭외 시 유의사항. 종합 점수·세부 점수 수치는 쓰지 말고 근거 문장으로 설명하십시오. 12줄 이내.',
       builtin(ctx) {
         const c = ctx.candidates || [];
         const L = [];
         if (!c.length) return '■ 추천 결론\n○ 조건에 맞는 강사 후보가 없습니다. 주제·예산 조건을 완화하거나 강사를 신규 등록하세요.';
         const top = c[0];
         L.push('■ 추천 결론');
-        L.push(`○ 1순위 ${top.name}(${top.org}) — 종합 ${top.total}점`);
+        L.push(`○ 1순위 ${top.name}(${top.org})`);
         top.evidence.slice(0, 3).forEach((e) => L.push(`- ${e}`));
         if (c.length > 1) {
           L.push('■ 2·3순위 비교');
@@ -345,7 +345,7 @@
             const MAX = { topic: 40, quality: 30, trust: 15 };
             const strongest = Object.entries(x.breakdown).filter(([k]) => MAX[k]).sort((a, b) => b[1] / MAX[b[0]] - a[1] / MAX[a[0]])[0][0];
             const nm = { topic: '주제 적합', quality: '강의 품질', trust: '재초빙 신뢰', avail: '일정 가용', cost: '비용' }[strongest];
-            L.push(`○ ${i + 2}순위 ${x.name}(${x.total}점) — 강점: ${nm} / ${x.evidence[1] || ''}`);
+            L.push(`○ ${i + 2}순위 ${x.name}(${x.org}) — 강점: ${nm} / ${x.evidence[1] || ''}`);
           });
         }
         L.push('■ 섭외 시 유의사항');
@@ -384,6 +384,177 @@
           `산업통상부 ${ctx.deptName} 교육 담당자 드림`
         ].join('\n');
       }
+    }
+  };
+
+  /* ---------- 담당자: 섭외 요청 문자 ---------- */
+  TASKS.recruit_sms = {
+    label: '섭외 요청 문자 AI 초안',
+    instruction: '외부 강사에게 보낼 강의 섭외 요청 휴대전화 문자를 작성하십시오. 200자 이내, 인사·교육명·희망 일시·회신 요청·발신 부서 포함, 이모지 금지.',
+    builtin(ctx) {
+      return `[산업통상부] ${ctx.instructorName} ${ctx.instructorTitle}님, 안녕하십니까. ${ctx.deptName}입니다. 「${ctx.courseTitle}」(${ctx.proposedDate || '일정 협의'}) 강의를 요청드리고자 연락드립니다. 자세한 내용은 메일로 보내드렸으며, 가능 여부를 ${ctx.replyBy} 회신 부탁드립니다. 감사합니다. (문의 ${ctx.contact})`;
+    }
+  };
+
+  /* ---------- 담당자: 섭외 확정 안내문 (메일) ---------- */
+  TASKS.guide_notice = {
+    label: '강의 확정 안내문 AI 초안',
+    instruction:
+      '강의가 확정된 외부 강사에게 보낼 안내 메일을 작성하십시오. 첫 줄은 "제목: ..." 형식.\n' +
+      '반드시 포함: ① 확정 감사 인사 ② 교육 개요(교육명·일시·장소) ③ 교과과정(강의안·실습자료) 제출 요청과 기한 ④ 교육 당일 안내(도착 시각, 청사 출입 시 신분증 지참, 출입 등록 절차, 주차·찾아오는 길) ⑤ 강사수당 지급 서류(신분증 사본·통장 사본 등) 안내 ⑥ 담당 부서·연락처. 개조식 ○ 사용.',
+    builtin(ctx) {
+      return [
+        `제목: [산업통상부] 「${ctx.courseTitle}」 강의 확정 및 준비사항 안내`,
+        '',
+        `${ctx.instructorName} ${ctx.instructorTitle}님께,`,
+        '',
+        `안녕하십니까. 산업통상부 ${ctx.deptName}입니다.`,
+        '바쁘신 가운데 강의를 수락해 주셔서 깊이 감사드립니다. 아래와 같이 교육이 확정되어 준비사항을 안내드립니다.',
+        '',
+        '■ 교육 개요',
+        `○ 교육명: ${ctx.courseTitle}`,
+        `○ 일시: ${ctx.date}`,
+        `○ 장소: ${ctx.place}`,
+        '',
+        '■ 교과과정(강의안) 제출 요청',
+        `○ 강의 시간표(세부 목차)와 강의자료(PPT·실습 파일)를 ${ctx.syllabusDue}까지 회신 메일로 보내 주시기 바랍니다.`,
+        '○ 교육생 사전 배포 및 실습 PC 환경 점검(프로그램 설치·인터넷 연결)에 활용하겠습니다.',
+        '',
+        '■ 교육 당일 안내',
+        `○ 도착: ${ctx.arrive}까지 교육장 도착 (장비 연결·리허설)`,
+        '○ 신분증 지참: 정부청사 출입 시 신분증(주민등록증·운전면허증 등)이 반드시 필요합니다.',
+        '○ 출입 등록: 담당자가 사전에 방문 등록을 해 두며, 안내데스크에서 신분증 확인 후 출입증을 받으시면 됩니다.',
+        '○ 찾아오는 길·주차: 청사 방문 주차 등록이 필요하시면 차량번호를 회신해 주십시오.',
+        '',
+        '■ 강사수당 지급 서류',
+        '○ 강의 당일 또는 사전 메일로 신분증 사본, 통장 사본, 강사 이력서(최초 1회)를 제출해 주십시오.',
+        '',
+        '궁금하신 사항은 아래 연락처로 문의해 주십시오. 다시 한 번 감사드립니다.',
+        '',
+        `산업통상부 ${ctx.deptName} 교육 담당자 드림 (☎ ${ctx.contact})`
+      ].join('\n');
+    }
+  };
+
+  /* ---------- 담당자: 섭외 확정 안내 문자 ---------- */
+  TASKS.guide_sms = {
+    label: '강의 확정 안내 문자 AI 초안',
+    instruction: '강의가 확정된 외부 강사에게 보낼 안내 문자를 작성하십시오. 250자 이내, 교육명·일시·장소, 강의안 제출 기한, 도착 시각, 신분증 지참 필수, 문의처 포함. 이모지 금지.',
+    builtin(ctx) {
+      return `[산업통상부] ${ctx.instructorName} ${ctx.instructorTitle}님, 「${ctx.courseTitle}」 강의가 확정되었습니다. 일시: ${ctx.date} / 장소: ${ctx.place}. 강의안·실습자료는 ${ctx.syllabusDue}까지 메일로 부탁드립니다. 당일 ${ctx.arrive}까지 도착해 주시고, 청사 출입을 위해 신분증을 꼭 지참해 주십시오. 문의 ${ctx.deptName} ${ctx.contact}`;
+    }
+  };
+
+  /* ---------- 성과관리: 선택 과정 교육성과 종합 보고서 ---------- */
+  TASKS.perf_report = {
+    label: 'AI 교육성과 종합 보고서',
+    instruction:
+      '선택된 여러 교육과정의 실적·만족도·자유의견을 비교 분석하여 교육성과 종합 보고서를 작성하십시오. 첫 줄은 보고서 제목.\n' +
+      '구성: ■ 개요(대상 과정 수·기간·총 신청/수료/이수율/참여율/평균 만족도) / ■ 과정별 비교(과정마다 한 줄: 수료·이수율·만족도) / ' +
+      '■ 성과 분석(우수 과정과 그 이유, 낮은 과정과 원인) / ■ 시사점(3개) / ■ 개선점(자유의견·최저 문항 근거, 실행 가능한 조치 3개) / ■ 향후 계획. 40줄 이내, 수치는 근거 데이터만 사용.',
+    builtin(ctx) {
+      const cs = ctx.courses || [];
+      const L = [];
+      if (!cs.length) return '교육성과 종합 보고\n■ 개요\n○ (데이터 부족) 선택된 교육과정이 없습니다.';
+      const en = cs.reduce((a, c) => a + c.enrolled, 0); const cm = cs.reduce((a, c) => a + c.completed, 0); const el = cs.reduce((a, c) => a + c.eligible, 0);
+      const sats = cs.filter((c) => c.satAvg !== null);
+      const satAvg = sats.length ? sats.reduce((a, c) => a + Number(c.satAvg), 0) / sats.length : 0;
+      const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+      L.push(`AI 역량강화 교육 성과 종합 보고 (${cs.length}개 과정)`);
+      L.push('■ 개요');
+      L.push(`○ 대상: ${cs.length}개 과정 (${ctx.period}) · 필수 ${cs.filter((c) => c.required).length}개`);
+      L.push(`○ 신청 ${en.toLocaleString()}명 → 수료 ${cm.toLocaleString()}명 · 이수율 ${pct(cm, en)}% · 참여율 ${pct(cm, el)}% (대상 ${el.toLocaleString()}명)`);
+      if (sats.length) L.push(`○ 평균 만족도 ${fmt2(satAvg)}점/5점 (조사 완료 ${sats.length}개 과정)`);
+      L.push('■ 과정별 비교');
+      cs.forEach((c) => L.push(`○ ${c.title} — 수료 ${c.completed}명 · 이수율 ${c.completionRate}% · 참여율 ${c.participationRate}%${c.satAvg !== null ? ` · 만족도 ${fmt2(c.satAvg)}` : ' · 만족도 조사 전'}`));
+      L.push('■ 성과 분석');
+      const bySat = sats.slice().sort((a, b) => b.satAvg - a.satAvg);
+      const byRate = cs.filter((c) => c.enrolled).slice().sort((a, b) => b.completionRate - a.completionRate);
+      if (bySat[0]) L.push(`○ 만족도 최우수: 「${bySat[0].title}」 ${fmt2(bySat[0].satAvg)}점${bySat[0].topic ? ` (${bySat[0].topic})` : ''}`);
+      if (byRate[0]) L.push(`○ 이수율 최우수: 「${byRate[0].title}」 ${byRate[0].completionRate}%`);
+      if (bySat.length > 1) L.push(`○ 만족도 최저: 「${bySat[bySat.length - 1].title}」 ${fmt2(bySat[bySat.length - 1].satAvg)}점 — 과정 간 편차 ${fmt2(bySat[0].satAvg - bySat[bySat.length - 1].satAvg)}점`);
+      if (byRate.length > 1) L.push(`○ 이수율 최저: 「${byRate[byRate.length - 1].title}」 ${byRate[byRate.length - 1].completionRate}% — 신청 후 미참석 관리 필요`);
+      const items = (ctx.satItemAvgs || []).slice().sort((a, b) => a.avg - b.avg);
+      const lab = ctx.itemLabels || {};
+      const { bads, goods } = analyzeComments(ctx.comments || []);
+      L.push('■ 시사점');
+      if (goods[0]) L.push(`○ 「${goods[0][0]}」 긍정 의견 ${goods[0][1].pos}건 — 실무 중심 설계가 만족도를 견인`);
+      if (items.length) L.push(`○ 문항별로 「${lab[items[items.length - 1].id] || items[items.length - 1].id}」(${fmt2(items[items.length - 1].avg)})가 가장 높고 「${lab[items[0].id] || items[0].id}」(${fmt2(items[0].avg)})가 가장 낮음`);
+      const weak = (ctx.domainAverages || []).slice().sort((a, b) => a.score - b.score)[0];
+      if (weak) L.push(`○ 역량진단 최저 영역 「${weak.domain}」(${fmt1(weak.score)}점) 연계 과정 확대 필요`);
+      L.push('■ 개선점');
+      const acts = bads.slice(0, 3).map(([k, v]) => `${k} 관련 의견 ${v.neg}건 → ${ACTION_MAP[k] || '운영 보완'}`);
+      if (items[0] && items[0].id === 'S4') acts.push('교육 장소·환경 문항 최저 → 교육장 사전 점검 체크리스트 적용');
+      if (byRate.length > 1 && byRate[byRate.length - 1].completionRate < 80) acts.push('이수율이 낮은 과정은 D-1 참석 재안내 문자와 부서 담당자 독려 병행');
+      (acts.length ? acts : ['현행 운영 방식을 유지하고 우수 과정 설계를 표준 모델로 확산']).slice(0, 4).forEach((a) => L.push(`○ ${a}`));
+      L.push('■ 향후 계획');
+      L.push('○ 우수 과정(만족도·이수율 상위)을 차기 연도 정례 과정으로 편성하고 강사 재초빙');
+      L.push('○ 진단 보완 영역 중심으로 신규 과정 개설, 수료 실적은 e사람 상시학습 자동 반영');
+      L.push(`※ ${cs.length}개 과정 실적과 자유의견 ${(ctx.comments || []).length}건을 근거로 작성되었습니다.`);
+      return L.join('\n');
+    }
+  };
+
+  /* ---------- 담당자: 교육계획서 초안 ---------- */
+  TASKS.course_plan = {
+    label: '교육계획서 AI 초안',
+    instruction:
+      '공공기관 집합교육 계획서 초안을 작성하십시오. 첫 줄은 계획서 제목("「교육명」 운영 계획").\n' +
+      '구성: ■ 추진 배경 및 목적(진단 결과 수치 근거) / ■ 교육 개요(교육명·일시·장소·대상·정원·강사) / ■ 교육 내용(시간대별 시간표, 이론·실습 구분) / ' +
+      '■ 운영 방법(QR 신청·출석, 만족도 조사, 상시학습 인정) / ■ 이전 과정 개선 반영 사항(자유의견 근거) / ■ 기대 효과 / ■ 행정 사항. 개조식, 40줄 이내.',
+    builtin(ctx) {
+      const [sh, sm] = (ctx.time.split('~')[0] || '14:00').split(':').map(Number);
+      const total = Math.max(60, Math.round(ctx.hours * 60));
+      const t = (min) => { const m = sh * 60 + sm + Math.round(min / 5) * 5; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+      const blocks = [
+        [0, 10, '오리엔테이션', '교육 목적 안내, QR 출석 확인'],
+        [10, Math.round(total * 0.3), '이론', `${ctx.topic} 핵심 개념과 공공부문 적용 사례`],
+        [Math.round(total * 0.3), Math.round(total * 0.35), '휴식', ''],
+        [Math.round(total * 0.35), total - 20, '실습', `부서 실제 업무 과제로 ${ctx.topic} 실습 (개인·조별)`],
+        [total - 20, total - 5, '질의응답·공유', '실습 결과 공유, 현업 적용 계획 작성'],
+        [total - 5, total, '마무리', '만족도 QR 응답, 수료 안내']
+      ];
+      const weak = (ctx.relatedDomains || []).slice().sort((a, b) => a.orgAvgScore - b.orgAvgScore)[0];
+      const L = [];
+      L.push(`「${ctx.courseTitle}」 운영 계획`);
+      L.push('■ 추진 배경 및 목적');
+      if (weak) L.push(`○ 2026년 AI 역량 진단 결과 「${weak.domain}」 영역 기관 평균 ${weak.orgAvgScore}점으로 보완 필요 (전체 평균 ${ctx.orgAvgScore}점)`);
+      L.push(`○ ${ctx.topic} 실무 교육으로 직원의 업무 적용 역량을 높이고, 진단 → 교육 → 피드백으로 이어지는 체계적 역량 관리 실현`);
+      L.push('■ 교육 개요');
+      L.push(`○ 교육명: ${ctx.courseTitle}`);
+      L.push(`○ 일시: ${ctx.date || '(일자 확정 필요)'} ${ctx.time} (${ctx.hours}시간)`);
+      L.push(`○ 장소: ${ctx.place}`);
+      L.push(`○ 대상·정원: ${ctx.target} / ${ctx.capacity}명`);
+      L.push(`○ 강사: ${ctx.instructor || '(섭외 중)'}${ctx.instructorStyle ? ` — ${ctx.instructorStyle} 방식` : ''}`);
+      L.push('■ 교육 내용 (시간표)');
+      blocks.forEach(([a, b, k, c]) => { if (b > a) L.push(`○ ${t(a)}~${t(b)} [${k}] ${c}`.trim()); });
+      L.push('■ 운영 방법');
+      L.push('○ AI 360 신청 QR로 사전 신청, 당일 현장 QR로 출석(장소) 인증');
+      L.push('○ 종료 직후 만족도 QR(5문항+자유의견) 응답, AI 요약으로 결과보고서 자동 작성');
+      L.push(`○ 수료자 상시학습 ${ctx.hours}시간 인정, e사람 자동 반영`);
+      L.push('■ 이전 과정 개선 반영 사항');
+      if ((ctx.previousSameTopic || []).length) ctx.previousSameTopic.forEach((pc) => L.push(`- 직전 「${pc.title}」 만족도 ${Number(pc.satAvg).toFixed(2)}점 · 수료율 ${Number(pc.completionRate).toFixed(1)}%`));
+      if ((ctx.lessonsFromFeedback || []).length) ctx.lessonsFromFeedback.forEach((x) => L.push(`○ ${x.issue} 관련 의견 ${x.count}건 → ${ACTION_MAP[x.issue] || '운영 보완'}`));
+      else L.push('○ 동일 주제 이전 과정 개선 요청 없음 — 표준 운영');
+      L.push('■ 기대 효과');
+      L.push(`○ 참여 직원의 ${ctx.topic} 업무 적용 역량 향상 및 차기 진단 시 관련 영역 점수 개선`);
+      L.push('○ 우수 실습 사례를 부서 간 공유하여 기관 전반 AI 활용 확산');
+      L.push('■ 행정 사항');
+      L.push('○ 강사수당: 기관 강사수당 지급 기준 적용 (세부 금액 별도 산정)');
+      L.push('○ 교육장·실습 PC·네트워크 사전 점검(D-1), 청사 출입 사전 등록');
+      L.push(`○ 담당: ${ctx.deptName}`);
+      return L.join('\n');
+    }
+  };
+
+  /* ---------- 담당자: AI 업무비서 자유 질문 (LLM 연결 시) ---------- */
+  TASKS.assistant_free = {
+    label: 'AI 업무비서 답변',
+    instruction:
+      '당신은 공공기관 교육 담당자의 업무비서입니다. [근거 데이터]의 과정·섭외·상시학습 현황만 근거로 질문에 답하십시오.\n' +
+      '5줄 이내 개조식, 수치는 근거 데이터 그대로, 모르면 모른다고 답하고 확인할 화면(강사섭외·교육계획·수요조사·출석체크·만족도·결과보고·상시학습)을 안내하십시오.',
+    builtin(ctx) {
+      return `「${ctx.question}」에 대해 정해진 업무 명령으로 처리하지 못했습니다.\n○ 예) 오늘 할 일 알려줘 / 바이브코딩 12월 강사 추천해줘 / 미신청자 독려해줘 / 상시학습 미반영 처리해줘`;
     }
   };
 

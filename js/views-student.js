@@ -38,6 +38,9 @@
       case 'student-ai-coach':
         window.AI360AIViews.renderStudentCoach(profile, container);
         break;
+      case 'student-materials':
+        window.AI360V5.renderStudentMaterials(profile, container);
+        break;
       case 'student-dashboard':
       default:
         renderStudentDashboard(profile, container);
@@ -59,6 +62,7 @@
 
     // 나에게 해당하는 알림 필터링
     const myNotices = db.notices.filter((n) => {
+      if (Array.isArray(n.employeeIds)) return n.employeeIds.includes(emp.id);
       if (!n.targetType || n.targetType === '전직원') return true;
       if (n.courseId) {
         const crs = db.courses.find((c) => c.id === n.courseId);
@@ -308,7 +312,7 @@
                     <td><span class="topic-chip">${esc(course.topic)}</span></td>
                     <td>${esc(course.date)} ${esc(course.startTime)}~${esc(course.endTime)} (${course.hours}h)</td>
                     <td>${esc(course.place)}</td>
-                    <td><span class="status-badge">${esc(course.status)}</span></td>
+                    <td><span class="status-badge">${esc(Store.statusLabel(course.status))}</span></td>
                     <td>
                       <div class="btn-row">
                         ${!completed
@@ -429,7 +433,7 @@
                   <span class="topic-chip">${esc(c.topic)}</span>
                   ${c.required ? '<span class="req-badge">필수교육</span>' : '<span class="opt-badge">선택</span>'}
                 </div>
-                <span class="status-badge">${esc(c.status)}</span>
+                <span class="status-badge">${esc(Store.statusLabel(c.status))}</span>
               </div>
               <h3 class="course-card-title">${esc(c.title)}</h3>
               <p class="course-card-purpose">${esc(c.purpose)}</p>
@@ -521,7 +525,7 @@
         <select id="qr-center-course" class="form-select" style="max-width:520px">
           ${db.courses.map((c) => `
             <option value="${esc(c.id)}" ${c.id === activeQrCourseId ? 'selected' : ''}>
-              [${esc(c.status)}] ${esc(c.title)} (${esc(c.date)})
+              [${esc(Store.statusLabel(c.status))}] ${esc(c.title)} (${esc(c.date)})
             </option>
           `).join('')}
         </select>

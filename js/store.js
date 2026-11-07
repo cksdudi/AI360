@@ -39,6 +39,18 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  // v5.2: 교육 상태를 업무 흐름 용어로 통일 — '등록'·'안내'는 '신청 중'(수요조사)으로 통합
+  const STATUS_LABEL = {
+    '등록': '신청 중', '안내': '신청 중', '신청 중': '신청 중', '신청 마감': '신청 완료',
+    '교육 당일(출석 인증)': '출석체크', '만족도 조사': '만족도', '결과보고 완료': '결과보고'
+  };
+  function statusLabel(st) { return STATUS_LABEL[st] || st; }
+  function normalizeCourseStatuses() {
+    let changed = false;
+    (db.courses || []).forEach((c) => { if (c.status === '등록' || c.status === '안내') { c.status = '신청 중'; changed = true; } });
+    return changed;
+  }
+
   function init() {
     try {
       const raw = localStorage.getItem(DB_KEY);
@@ -50,6 +62,9 @@
     }
     if (!db || !db.employees || !db.courses) {
       db = buildSeedDatabase();
+      normalizeCourseStatuses();
+      saveDB(false);
+    } else if (normalizeCourseStatuses()) {
       saveDB(false);
     }
 
@@ -99,6 +114,7 @@
 
   function resetDatabase() {
     db = buildSeedDatabase();
+    normalizeCourseStatuses();
     session = {
       role: 'admin',
       employeeId: db.defaultPersonas.admin,
@@ -506,18 +522,19 @@
   function getCourseNextTodo(course) {
     switch (course.status) {
       case '등록':
-        return { text: '안내 미발송', tone: 'warn', actionHint: '교육 안내문 발송 필요' };
       case '안내':
       case '신청 중':
-        return { text: '신청 접수 중', tone: 'info', actionHint: '미신청자 독려 / 마감 관리' };
+        return course.noticeSent
+          ? { text: '신청 접수 중', tone: 'info', actionHint: '미신청자 독려 / 마감 관리' }
+          : { text: '안내 미발송', tone: 'warn', actionHint: '수요조사 안내 발송 필요' };
       case '신청 마감':
-        return { text: '당일 QR 게시 준비', tone: 'info', actionHint: '출석 QR 인쇄물 게시' };
+        return { text: '출석 QR 준비', tone: 'info', actionHint: '출석 QR 인쇄물 게시' };
       case '교육 당일(출석 인증)':
-        return { text: '현장 출석 진행 중', tone: 'primary', actionHint: '출석 QR 인증 및 누락자 확인' };
+        return { text: '출석 진행 중', tone: 'primary', actionHint: '출석 QR 인증 및 누락자 확인' };
       case '만족도 조사':
-        return { text: '결과보고 미작성', tone: 'warn', actionHint: '만족도 집계 후 결과보고 완료 처리' };
+        return { text: '결과보고 미작성', tone: 'warn', actionHint: '만족도 집계 후 결과보고' };
       case '결과보고 완료':
-        return { text: '전주기 완료', tone: 'done', actionHint: '결과보고서 열람·인쇄 가능' };
+        return { text: '완료', tone: 'done', actionHint: '결과보고서 열람·인쇄 가능' };
       default:
         return { text: course.status, tone: 'info', actionHint: '' };
     }
@@ -551,7 +568,7 @@
       required: Boolean(input.required),
       allowWalkIn: input.allowWalkIn !== false,
       completionRule: input.completionRule || '현장 QR 출석 인증',
-      status: '등록',
+      status: '신청 중',
       noticeSent: false,
       noticeSentAt: null,
       createdAt: nowStr()
@@ -1178,6 +1195,7 @@
     getEmployeeProfileSummary,
     getCourseSummary,
     getCourseNextTodo,
+    statusLabel,
     registerCourse,
     sendCourseNotice,
     updateCourseStatus,
