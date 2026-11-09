@@ -57,6 +57,9 @@
   // 대시보드 드릴다운 상태 (전체 -> 기관 -> 실국 -> 부서)
   let adminDrill = { org: null, bureau: null, dept: null };
   let adminCourseFilter = 'ALL';
+  let rankMetric = 'score'; // (v5) 직급별 비교 지표
+  let eduCourseSel = null;   // 교육관리 대시보드 과정 선택 (null = 전체)
+  let eduMetric = 'completed'; // 조직 계층별 지표: completed | rate
   let activeWorkspaceTab = 'qr'; // 'qr' | 'plan' | 'notice' | 'roster' | 'satisfaction' | 'report'
   let rosterSubTab = 'enrolled'; // 'enrolled' | 'unapplied' | 'completed' | 'absent'
   let wsCollapsed = false;   // v5.3 목록에서 열린 교육 접기
@@ -107,6 +110,9 @@
       case 'admin-dashboard':
         window.AI360V5.renderFlowDashboard(container);
         break;
+      case 'admin-comp-status':
+        window.AI360Dash.renderCompetencyDashboard(container);
+        break;
       case 'admin-edu-status':
       default:
         renderAdminDashboard(container);
@@ -119,70 +125,53 @@
    * ========================================================================= */
   function renderAdminDashboard(container) {
     const db = Store.getDB();
-    const scopeStats = Store.computeUnitAnalytics(adminDrill);
-    const wholeStats = Store.computeUnitAnalytics({});
+    const D = window.AI360Dash;
+    const allCourses = db.courses.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    if (eduCourseSel) eduCourseSel = new Set([...eduCourseSel].filter((id) => db.courses.some((c) => c.id === id)));
+    if (eduCourseSel && !eduCourseSel.size) eduCourseSel = null;
+    const courses = eduCourseSel ? allCourses.filter((c) => eduCourseSel.has(c.id)) : allCourses;
+    const cIds = new Set(courses.map((c) => c.id));
+    const sums = courses.map((c) => Store.getCourseSummary(c.id));
+    const sum = (f) => sums.reduce((a, s) => a + f(s), 0);
+    const capacity = courses.reduce((a, c) => a + Number(c.capacity || 0), 0);
+    const enrolled = sum((s) => s.enrollList.length);
+    const attended = sum((s) => s.attendList.length);
+    const completed = sum((s) => s.completeList.length);
+    const sats = db.satisfaction_responses.filter((s) => cIds.has(s.courseId));
+    const avgSat = sats.length ? (sats.reduce((a, s) => a + (s.scores.S1 + s.scores.S2 + s.scores.S3 + s.scores.S4 + s.scores.S5) / 5, 0) / sats.length).toFixed(2) : '-';
+    const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+    const selLabel = eduCourseSel ? `선택 과정 ${courses.length}개 기준` : `전체 ${allCourses.length}개 과정 기준`;
 
-    // 전체 만족도 평균
-    const allSats = db.satisfaction_responses;
-    let satSum = 0;
-    allSats.forEach((s) => {
-      satSum += (s.scores.S1 + s.scores.S2 + s.scores.S3 + s.scores.S4 + s.scores.S5) / 5;
-    });
-    const avgSat = allSats.length ? (satSum / allSats.length).toFixed(2) : '-';
-
-    // 드릴다운 막대 항목 계산
-    let barItems = [];
-    let drillTitle = '';
-    if (!adminDrill.org) {
-      drillTitle = '7개 소속기관별 평균 AI 역량 점수 비교 (막대 클릭 시 실·국 드릴다운)';
-      barItems = db.orgs.map((o) => {
-        const st = Store.computeUnitAnalytics({ org: o.name });
-        return { label: `${o.name}`, value: st.avgCompetencyScore, clickKey: `org:${o.name}` };
-      });
-    } else if (!adminDrill.bureau) {
-      drillTitle = `${adminDrill.org} 산하 실·국별 평균 역량 점수 (막대 클릭 시 부서 드릴다운)`;
-      const oNode = db.orgs.find((o) => o.name === adminDrill.org);
-      barItems = (oNode ? oNode.bureaus : []).map((b) => {
-        const st = Store.computeUnitAnalytics({ org: adminDrill.org, bureau: b.name });
-        return { label: b.name, value: st.avgCompetencyScore, clickKey: `bureau:${b.name}` };
-      });
-    } else {
-      drillTitle = `${adminDrill.org} > ${adminDrill.bureau} 산하 부서별 평균 역량 점수`;
-      const oNode = db.orgs.find((o) => o.name === adminDrill.org);
-      const bNode = oNode ? oNode.bureaus.find((b) => b.name === adminDrill.bureau) : null;
-      barItems = (bNode ? bNode.depts : []).map((d) => {
-        const st = Store.computeUnitAnalytics({ org: adminDrill.org, bureau: adminDrill.bureau, dept: d });
-        return { label: d, value: st.avgCompetencyScore, clickKey: `dept:${d}` };
-      });
-    }
-
-    // 월별 수료 및 만족도 추이 (3월 ~ 12월)
+    // 월별 수료 및 만족도 추이 (선택 과정)
     const months = ['03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
     const monthlyItems = months.map((m) => {
-      const mCourses = db.courses.filter((c) => c.date.slice(5, 7) === m);
-      const mIds = new Set(mCourses.map((c) => c.id));
+      const mIds = new Set(courses.filter((c) => c.date.slice(5, 7) === m).map((c) => c.id));
       const mComp = db.completions.filter((cp) => mIds.has(cp.courseId)).length;
       const mSats = db.satisfaction_responses.filter((s) => mIds.has(s.courseId));
-      let sAvg = 0;
-      if (mSats.length) {
-        sAvg = mSats.reduce((a, r) => a + (r.scores.S1 + r.scores.S2 + r.scores.S3 + r.scores.S4 + r.scores.S5) / 5, 0) / mSats.length;
-      }
+      const sAvg = mSats.length ? mSats.reduce((a, r) => a + (r.scores.S1 + r.scores.S2 + r.scores.S3 + r.scores.S4 + r.scores.S5) / 5, 0) / mSats.length : 0;
       return { month: `${Number(m)}월`, completions: mComp, avgSat: Math.round(sAvg * 100) / 100 };
     });
 
-    // 할 일 요약 (안내 미발송 / 결과보고 미작성)
+    // 할 일 요약
     const todoUnsent = db.courses.filter((c) => ['등록', '안내', '신청 중'].includes(c.status) && !c.noticeSent).length;
     const todoUnreported = db.courses.filter((c) => c.status === '만족도 조사').length;
     const unassignedMgrs = db.org_managers.filter((m) => !m.employeeId).length;
 
-    const scopeLabel = [adminDrill.org, adminDrill.bureau, adminDrill.dept].filter(Boolean).join(' > ') || '전 기관 전체 (산업통상부 및 6개 소속기관)';
+    // 조직 계층별 · 직급별 수료 (클릭 없이 전체)
+    const U = D.units(); const calc = D.eduCalc(cIds);
+    const whole = calc(U.all);
+    const EM = {
+      completed: { label: '수료 인원', unit: '명', color: '#2563eb' },
+      rate: { label: '수료율', unit: '%', color: '#0d9488', max: 100, avg: whole.rate, avgLabel: '전체' }
+    };
+    const em = EM[eduMetric] ? eduMetric : 'completed';
 
     container.innerHTML = `
       <div class="page-head">
         <div>
           <span class="section-eyebrow">대시보드 2</span>
-          <h1 class="page-title">교육현황 대시보드</h1>
-          <p class="page-desc">전 기관 AI 역량 현황 및 집합교육 운영 실적</p>
+          <h1 class="page-title">교육관리 대시보드</h1>
+          <p class="page-desc">신청 → 출석 → 수료 → 만족도 실시간 집계 <span class="badge-subtle">${esc(selLabel)}</span></p>
         </div>
         <div class="head-actions">
           <button id="btn-dash-new-course" class="btn btn-primary">+ 신규 집합교육 등록</button>
@@ -191,103 +180,90 @@
         </div>
       </div>
 
-      <!-- 다음 할 일 액션 배너 -->
       <div class="todo-strip">
-        <span class="todo-strip-label">⚡ 교육 총괄 다음 할 일:</span>
+        <span class="todo-strip-label">⚡ 다음 할 일:</span>
         <button class="todo-pill warn" data-jump-course-filter="등록">안내 미발송 교육 <strong>${todoUnsent}건</strong></button>
         <button class="todo-pill primary" data-jump-course-filter="교육 당일(출석 인증)">당일 출석 인증 중 <strong>${db.courses.filter((c) => c.status === '교육 당일(출석 인증)').length}건</strong></button>
         <button class="todo-pill warn" data-jump-course-filter="만족도 조사">결과보고 미작성 <strong>${todoUnreported}건</strong></button>
         ${unassignedMgrs > 0 ? `<button class="todo-pill danger" data-admin-go="admin-managers">담당자 미지정 단위 <strong>${unassignedMgrs}곳</strong></button>` : `<span class="todo-pill ok">조직 담당자 전 단위 지정 완료</span>`}
       </div>
 
-      <!-- 전사 KPI 6종 -->
-      <div class="kpi-grid kpi-grid-6">
-        <div class="kpi-card">
-          <div class="kpi-label">조회 범위 인원</div>
-          <div class="kpi-value kpi-num-link" data-drill-target="admin-roster" title="클릭 시 인사명부·조직 관리 화면으로 이동">${scopeStats.headcount.toLocaleString()}명</div>
-          <div class="kpi-sub">7개 기관 · 56개 부서 총 ${db.employees.length.toLocaleString()}명</div>
+      <!-- 핵심 지표 5종 (업무 순서) -->
+      <div class="kpi-grid kpi-grid-5">
+        <div class="kpi-card kcp">
+          <div class="kpi-label">개설 집합교육 과정 <button type="button" class="kcp-toggle" aria-expanded="false" title="과정 선택">▾</button></div>
+          <div class="kpi-value">${courses.length}개</div>
+          <div class="kpi-sub">${eduCourseSel ? `전체 ${allCourses.length}개 중 선택` : `완료 ${allCourses.filter((c) => c.status === '결과보고 완료').length} · 진행/예정 ${allCourses.filter((c) => c.status !== '결과보고 완료').length}`}</div>
+          <div class="kcp-panel" hidden>
+            <div class="kcp-head"><strong>과정 선택</strong><span><button type="button" class="btn btn-xs btn-outline" data-kcp-all="1">전체</button> <button type="button" class="btn btn-xs btn-outline" data-kcp-all="0">해제</button></span></div>
+            <div class="kcp-list">
+              ${allCourses.map((c) => `<label class="kcp-item"><input type="checkbox" value="${esc(c.id)}" ${!eduCourseSel || eduCourseSel.has(c.id) ? 'checked' : ''}><span><small>${esc(c.date)}</small> ${esc(c.title)}</span></label>`).join('')}
+            </div>
+            <button type="button" class="btn btn-sm btn-primary btn-block" data-kcp-apply>적용</button>
+          </div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">개설 집합교육 과정</div>
-          <div class="kpi-value kpi-num-link" data-drill-target="admin-courses" title="클릭 시 집합교육 관리 화면으로 이동">${db.courses.length}개</div>
-          <div class="kpi-sub">완료 ${db.courses.filter((c) => c.status === '결과보고 완료').length} · 진행/예정 ${db.courses.filter((c) => c.status !== '결과보고 완료').length}</div>
+          <div class="kpi-label">수요조사 현황</div>
+          <div class="kpi-value">${enrolled.toLocaleString()}명</div>
+          <div class="kpi-sub">정원 ${capacity.toLocaleString()}명 대비 ${pct(enrolled, capacity)}%</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">누적 수료 · 수료율</div>
-          <div class="kpi-value kpi-num-link" data-drill-target="admin-analytics" title="클릭 시 수료 성과 분석 화면으로 이동">${scopeStats.totalCompletions.toLocaleString()}건</div>
-          <div class="kpi-sub">신청 대비 수료율 ${scopeStats.completionRate}% (${scopeStats.totalHours}h)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">교육 평균 만족도</div>
-          <div class="kpi-value kpi-num-link" data-drill-target="admin-analytics" title="클릭 시 만족도 조사 분석 화면으로 이동">${avgSat} <small>/ 5.0</small></div>
-          <div class="kpi-sub">수료자 응답 ${allSats.length.toLocaleString()}건</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">하반기 진단 응답률</div>
-          <div class="kpi-value kpi-num-link" data-drill-target="admin-assessments" title="클릭 시 역량 진단 관리 화면으로 이동">${scopeStats.diagResponseRate}%</div>
-          <div class="kpi-sub">${scopeStats.diagRespondedCount.toLocaleString()} / ${scopeStats.headcount.toLocaleString()}명 참여</div>
+          <div class="kpi-label">출석체크율</div>
+          <div class="kpi-value">${pct(attended, enrolled)}%</div>
+          <div class="kpi-sub">출석 ${attended.toLocaleString()} / 신청 ${enrolled.toLocaleString()}명</div>
         </div>
         <div class="kpi-card highlight">
-          <div class="kpi-label">평균 AI 역량 점수</div>
-          <div class="kpi-value-row">
-            <span class="kpi-value kpi-num-link" data-drill-target="admin-assessments" title="클릭 시 역량 진단 관리 화면으로 이동">${scopeStats.avgCompetencyScore}점</span>
-            <span class="grade-pill" style="background:${scopeStats.avgGradeInfo.bg};color:${scopeStats.avgGradeInfo.color}">${esc(scopeStats.avgGradeInfo.grade)}</span>
-          </div>
-          <div class="kpi-sub">상반기 대비 +5.8점</div>
+          <div class="kpi-label">교육 수료 인원</div>
+          <div class="kpi-value">${completed.toLocaleString()}명</div>
+          <div class="kpi-sub">수료율 ${pct(completed, enrolled)}% · 실인원 ${whole.people.toLocaleString()}명</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">평균 만족도</div>
+          <div class="kpi-value">${avgSat} <small>/ 5.0</small></div>
+          <div class="kpi-sub">응답 ${sats.length.toLocaleString()}건</div>
         </div>
       </div>
 
-      <!-- 소속기관 -> 실국 -> 부서 인터랙티브 드릴다운 -->
+      <!-- 교육 수료 — 조직 계층별 한눈에 -->
       <div class="card mb-16">
         <div class="card-header">
-          <div>
-            <h3>조직 계층별 드릴다운 비교 — <span class="text-primary">${esc(scopeLabel)}</span></h3>
-            <small class="text-muted">${esc(drillTitle)}</small>
-          </div>
+          <div><h3>교육 수료 — 조직 계층별</h3><small class="text-muted">전체 기관 ${whole.completed.toLocaleString()}명 (연인원) · 점 위에 올리면 상세</small></div>
           <div class="drill-crumbs-inline">
-            <button class="crumb-btn ${!adminDrill.org ? 'active' : ''}" data-adm-crumb="all">전체 기관</button>
-            ${adminDrill.org ? `<span class="crumb-sep">›</span><button class="crumb-btn ${!adminDrill.bureau ? 'active' : ''}" data-adm-crumb="org">${esc(adminDrill.org)}</button>` : ''}
-            ${adminDrill.bureau ? `<span class="crumb-sep">›</span><button class="crumb-btn ${!adminDrill.dept ? 'active' : ''}" data-adm-crumb="bureau">${esc(adminDrill.bureau)}</button>` : ''}
-            ${adminDrill.dept ? `<span class="crumb-sep">›</span><span class="crumb-btn active">${esc(adminDrill.dept)}</span>` : ''}
+            ${Object.entries(EM).map(([k, v]) => `<button class="crumb-btn ${k === em ? 'active' : ''}" data-edu-metric="${k}">${v.label}</button>`).join('')}
+            <button class="btn btn-xs btn-accent" data-edu-xlsx>📥 엑셀 원시데이터</button>
           </div>
         </div>
-        <div class="chart-box">
-          ${Charts.renderComparisonBarChartSVG(barItems, wholeStats.avgCompetencyScore, '전 기관 평균', 100, '점')}
-        </div>
+        ${D.hierarchyHTML(U, calc, em, EM[em])}
       </div>
 
-      <!-- 월별 운영·수료·만족도 추이 & 역량 등급 분포 -->
-      <div class="grid-2-cols mb-16">
-        <div class="card">
-          <div class="card-header">
-            <h3>월별 집합교육 수료 인원 및 만족도 추이</h3>
-            <span class="badge-subtle">2026년 3월 ~ 12월</span>
-          </div>
-          <div class="chart-box">
-            ${Charts.renderMonthlyTrendSVG(monthlyItems)}
-          </div>
+      <div class="card mb-16">
+        <div class="card-header">
+          <div><h3>직급별 비교 — 수료 인원 · 수료율</h3><small class="text-muted">막대 = 수료 인원(직급별 색) · 선 = 수료율</small></div>
         </div>
+        ${D.rankEduHTML(U, calc)}
+      </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h3>선택 범위 AI 역량 등급 분포 (${scopeStats.headcount.toLocaleString()}명)</h3>
-            <span class="badge-subtle">${esc(scopeLabel)}</span>
-          </div>
-          ${Charts.renderGradeDistributionHTML(scopeStats.gradeCounts, scopeStats.headcount)}
+      <div class="card mb-16">
+        <div class="card-header">
+          <h3>월별 수료 인원 및 만족도 추이</h3>
+          <span class="badge-subtle">2026년 3월 ~ 12월</span>
+        </div>
+        <div class="chart-box">
+          ${Charts.renderMonthlyTrendSVG(monthlyItems)}
         </div>
       </div>
 
       <!-- 10대 주제별 교육 운영 현황 -->
       <div class="card">
         <div class="card-header">
-          <h3>10대 AI 교육 주제별 과정 운영 현황</h3>
+          <h3>주제별 과정 운영 현황</h3>
           <button class="btn btn-xs btn-outline" data-admin-go="admin-courses">집합교육 관리</button>
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
-                <th>교육 주제 (10대 분류)</th>
+                <th>교육 주제</th>
                 <th>개설 과정 수</th>
                 <th>총 정원</th>
                 <th>신청 인원</th>
@@ -297,31 +273,52 @@
             </thead>
             <tbody>
               ${TOPICS.map((topic) => {
-                const tCourses = db.courses.filter((c) => c.topic === topic);
+                const tCourses = courses.filter((c) => c.topic === topic);
+                if (!tCourses.length) return '';
                 const tIds = new Set(tCourses.map((c) => c.id));
                 const cap = tCourses.reduce((a, c) => a + c.capacity, 0);
                 const enr = db.enrollments.filter((e) => e.status === 'active' && tIds.has(e.courseId)).length;
                 const cmp = db.completions.filter((c) => tIds.has(c.courseId)).length;
-                const sats = db.satisfaction_responses.filter((s) => tIds.has(s.courseId));
-                const sAvg = sats.length
-                  ? (sats.reduce((a, r) => a + (r.scores.S1 + r.scores.S2 + r.scores.S3 + r.scores.S4 + r.scores.S5) / 5, 0) / sats.length).toFixed(2) + '점'
-                  : '-';
+                const tS = db.satisfaction_responses.filter((s) => tIds.has(s.courseId));
+                const sAvg = tS.length ? (tS.reduce((a, r) => a + (r.scores.S1 + r.scores.S2 + r.scores.S3 + r.scores.S4 + r.scores.S5) / 5, 0) / tS.length).toFixed(2) + '점' : '-';
                 return `
-                  <tr class="topic-row-clickable" data-drill-topic="${esc(topic)}" title="클릭 시 「${esc(topic)}」 관련 집합교육 목록으로 이동합니다.">
+                  <tr class="topic-row-clickable" data-drill-topic="${esc(topic)}">
                     <td><span class="topic-chip">${esc(topic)}</span></td>
                     <td><strong class="kpi-num-link">${tCourses.length}개</strong></td>
                     <td>${cap}명</td>
                     <td>${enr}명</td>
                     <td><strong>${cmp}명</strong> ${enr > 0 ? `(${((cmp / enr) * 100).toFixed(1)}%)` : ''}</td>
                     <td>${sAvg}</td>
-                  </tr>
-                `;
+                  </tr>`;
               }).join('')}
             </tbody>
           </table>
         </div>
       </div>
     `;
+
+    // 과정 선택 (▾)
+    const kcpBtn = container.querySelector('.kcp-toggle');
+    const kcpPanel = container.querySelector('.kcp-panel');
+    kcpBtn?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const open = kcpBtn.getAttribute('aria-expanded') !== 'true';
+      kcpBtn.setAttribute('aria-expanded', String(open));
+      kcpPanel.hidden = !open;
+    });
+    kcpPanel?.addEventListener('click', (ev) => ev.stopPropagation());
+    container.querySelectorAll('[data-kcp-all]').forEach((b) => b.addEventListener('click', () => {
+      kcpPanel.querySelectorAll('input[type=checkbox]').forEach((cb) => { cb.checked = b.dataset.kcpAll === '1'; });
+    }));
+    container.querySelector('[data-kcp-apply]')?.addEventListener('click', () => {
+      const ids = [...kcpPanel.querySelectorAll('input[type=checkbox]:checked')].map((cb) => cb.value);
+      if (!ids.length) { showToast('과정을 1개 이상 선택하세요.', 'warn'); return; }
+      eduCourseSel = ids.length === allCourses.length ? null : new Set(ids);
+      renderAdminDashboard(container);
+    });
+    container.querySelectorAll('[data-edu-metric]').forEach((b) => b.addEventListener('click', () => { eduMetric = b.dataset.eduMetric; renderAdminDashboard(container); }));
+    container.querySelector('[data-edu-xlsx]')?.addEventListener('click', () => D.exportEdu(cIds));
+    D.bindTabs(container);
 
     container.querySelector('#btn-dash-new-course')?.addEventListener('click', () => {
       openCourseRegisterModal();
@@ -359,6 +356,10 @@
     container.querySelectorAll('[data-drill-key]').forEach((bar) => {
       bar.addEventListener('click', () => {
         const [kind, val] = bar.dataset.drillKey.split(':');
+        if (kind === 'emp') {
+          if (window.AI360App && window.AI360App.openEmployeeDetailModal) window.AI360App.openEmployeeDetailModal(val);
+          return;
+        }
         if (kind === 'org') adminDrill = { org: val, bureau: null, dept: null };
         else if (kind === 'bureau') adminDrill = { org: adminDrill.org, bureau: val, dept: null };
         else if (kind === 'dept') adminDrill = { org: adminDrill.org, bureau: adminDrill.bureau, dept: val };
@@ -371,6 +372,12 @@
         if (k === 'all') adminDrill = { org: null, bureau: null, dept: null };
         else if (k === 'org') adminDrill = { org: adminDrill.org, bureau: null, dept: null };
         else if (k === 'bureau') adminDrill = { org: adminDrill.org, bureau: adminDrill.bureau, dept: null };
+        renderAdminDashboard(container);
+      });
+    });
+    container.querySelectorAll('[data-rank-metric]').forEach((b) => {
+      b.addEventListener('click', () => {
+        rankMetric = b.dataset.rankMetric;
         renderAdminDashboard(container);
       });
     });
@@ -410,7 +417,7 @@
         <div>
           <span class="section-eyebrow">${stageCfg ? esc(stageCfg.eyebrow) : '집합교육 운영'}</span>
           <h1 class="page-title">${stageCfg ? esc(stageCfg.title) : '교육과정 상세 (전체 단계)'}</h1>
-          <p class="page-desc">${stageCfg ? stageCfg.desc : '등록부터 계획서 작성, QR 출결, 수료 집계 및 결과보고까지 전주기를 관리합니다.'}</p>
+          <p class="page-desc">${stageCfg ? stageCfg.desc : '등록부터 결과보고까지 한 화면에서'}</p>
         </div>
         <div class="head-actions">
           ${stageCfg ? '' : `<button id="btn-export-courses-excel" class="btn btn-outline btn-lg">📥 개설 교육 목록 엑셀 다운로드</button>
@@ -573,21 +580,20 @@
     if (activeWorkspaceTab === 'qr') {
       const qrTypes = stageCfg && stageCfg.qrTypes;
       const qrSpecsAll = [
-        { type: 'apply', title: '1. 교육 신청 QR', desc: '안내문·포스터 삽입용 — 스캔 시 모바일 교육 신청 화면으로 직결', color: '#1d4ed8' },
-        { type: 'attend', title: '2. 현장 출석(장소 인증) QR', desc: '교육장 입구 게시용 — 스캔 즉시 출석 및 수료(' + course.hours + 'h) 자동 처리', color: '#0f766e' },
-        { type: 'satisfaction', title: '3. 만족도 조사 QR', desc: '교육 종료 시 스크린 게시용 — 수료자 5문항 만족도 조사(1인 1회)', color: '#4338ca' }
+        { type: 'apply', title: '1. 교육 신청 QR', desc: '안내문 · 포스터용', color: '#1d4ed8' },
+        { type: 'attend', title: '2. 현장 출석(장소 인증) QR', desc: '교육장 입구 · 스캔 즉시 수료(' + course.hours + 'h)', color: '#0f766e' },
+        { type: 'satisfaction', title: '3. 만족도 조사 QR', desc: '종료 시 게시 · 수료자 1인 1회', color: '#4338ca' }
       ];
       const STAGE_QR_TEXT = {
-        apply: { title: '수요조사(참석 희망) QR', desc: '안내문·포스터·메신저에 삽입 — 스캔 시 모바일 수요조사(참석 신청) 화면으로 연결' },
-        attend: { title: '참석 확인 QR', desc: '교육장 입구 게시 — 사전 신청자는 즉시 출석, 미신청자도 현장 등록 후 출석(' + course.hours + 'h 인정)' },
-        satisfaction: { title: '만족도 조사 QR', desc: '교육 종료 시 스크린 게시 — 참석(출석 인증)한 사람만 응답 가능, 1인 1회' }
+        apply: { title: '수요조사(참석 희망) QR', desc: '안내문 · 메신저용' },
+        attend: { title: '참석 확인 QR', desc: '교육장 입구 · 현장 등록 가능(' + course.hours + 'h)' },
+        satisfaction: { title: '만족도 조사 QR', desc: '종료 시 게시 · 출석자 1인 1회' }
       };
       const qrSpecs = qrSpecsAll.filter((q) => !qrTypes || qrTypes.includes(q.type)).map((q) => (qrTypes ? Object.assign({}, q, STAGE_QR_TEXT[q.type]) : q));
       return `
         <div class="card-header">
           <div>
             <h3>${qrTypes ? esc(qrSpecs[0].title) : '등록 즉시 자동 생성된 QR코드 3종'}</h3>
-            <p class="text-muted">실제 휴대폰 카메라 스캔 호환 표준 QR이며, 발표·시연 시 [스캔 시뮬레이션] 버튼으로 즉시 동작을 확인할 수 있습니다.</p>
           </div>
           <label class="toggle-inline" ${qrTypes && !qrTypes.includes('attend') ? 'style="display:none"' : ''}>
             <input type="checkbox" id="chk-allow-walkin" ${course.allowWalkIn ? 'checked' : ''}>
@@ -627,7 +633,6 @@
         <div class="card-header">
           <div>
             <h3>교육 계획서 (1페이지 자동 작성 · 편집 · A4 인쇄/PDF 저장)</h3>
-            <p class="text-muted">입력한 교육 등록 정보와 신청 QR코드가 공문서 양식에 맞춰 자동 배치되었습니다.</p>
           </div>
           <div class="btn-row">
             <button id="btn-save-plan" class="btn btn-outline">💾 문구 수정 저장</button>
@@ -662,7 +667,6 @@
         <div class="card-header">
           <div>
             <h3>교육 안내문 자동 생성 &amp; 대상자 알림 발송 (대상자 ${summary.eligibleList.length}명)</h3>
-            <p class="text-muted">[안내 발송] 클릭 시 대상 직원의 화면 알림함에 안내가 즉시 도착하며 교육 상태가 「신청 중」으로 전환됩니다.</p>
           </div>
           <div class="btn-row">
             <button id="btn-dl-target-excel" class="btn btn-outline">📥 대상자 명단 엑셀 다운로드 (${summary.eligibleList.length}명)</button>
@@ -708,7 +712,6 @@
         <div class="card-header">
           <div>
             <h3>실시간 신청 · 출석 · 수료 자동 집계 및 관리자 수동 보정</h3>
-            <p class="text-muted">신청 즉시 소속·직급별로 집계되며, 현장 QR 누락자는 사유를 기록하여 수동 수료 처리할 수 있습니다.</p>
           </div>
           <button id="btn-dl-course-roster" class="btn btn-outline">📥 현재 탭 목록 엑셀 다운로드</button>
         </div>
@@ -784,7 +787,6 @@
       <div class="card-header">
         <div>
           <h3>교육 결과보고서 자동 작성 (실적·만족도·현장 사진 최대 4장 자동 배치)</h3>
-          <p class="text-muted">출석·수료율 및 만족도 결과가 자동 삽입되며, 현장 사진 업로드 시 A4 보고서에 즉시 배치됩니다.</p>
         </div>
         <div class="btn-row">
           <button id="btn-ai-report-draft" class="btn btn-ai">🤖 AI 초안 작성</button>
@@ -1146,7 +1148,7 @@
         const html = `
           <div class="official-doc-sheet qr-poster-sheet">
             <div class="doc-sample-watermark">[시연용 샘플 현장 게시물 · A4 1매 규격]</div>
-            <div class="poster-badge">산업통상부 AI 360 집합교육 현장 안내</div>
+            <div class="poster-badge">${window.AI360Config.ORG_NAME} AI 360 집합교육 현장 안내</div>
             <h1 class="poster-title">${esc(course.title)}</h1>
             <h2 class="poster-qr-kind">${esc(b.dataset.qrLabel)}</h2>
             <div class="poster-qr-frame">
@@ -1284,19 +1286,12 @@
       if (!files.length) return;
       const remain = 4 - docBundle.report.photos.length;
       const toRead = files.slice(0, remain);
-      let loaded = 0;
       const nextPhotos = docBundle.report.photos.slice();
-      toRead.forEach((file) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          nextPhotos.push(reader.result);
-          loaded++;
-          if (loaded === toRead.length) {
-            Store.saveReportDoc(course.id, Object.assign(getReportPatch(), { photos: nextPhotos }), false);
-            showToast(`현장 사진 ${loaded}장이 결과보고서에 자동 배치되었습니다.`, 'success');
-          }
-        };
-        reader.readAsDataURL(file);
+      // 휴대폰 원본 사진도 저장 한도를 넘지 않도록 자동 축소 후 저장
+      Promise.all(toRead.map((file) => window.AI360Utils.shrinkImage(file))).then((urls) => {
+        urls.forEach((u) => nextPhotos.push(u));
+        Store.saveReportDoc(course.id, Object.assign(getReportPatch(), { photos: nextPhotos }), false);
+        showToast(`현장 사진 ${urls.length}장이 결과보고서에 자동 배치되었습니다(용량 자동 축소).`, 'success');
       });
     });
 

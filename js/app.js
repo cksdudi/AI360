@@ -34,8 +34,9 @@
     admin: [
       { section: '대시보드' },
       { id: 'admin-dashboard', icon: '🧭', label: '1. 업무절차 대시보드' },
-      { id: 'admin-edu-status', icon: '🏛️', label: '2. 교육현황 대시보드' },
-      { id: 'admin-assistant', icon: '🤖', label: '3. AI 업무비서' },
+      { id: 'admin-edu-status', icon: '🏛️', label: '2. 교육관리 대시보드' },
+      { id: 'admin-comp-status', icon: '📈', label: '3. 역량진단 대시보드' },
+      { id: 'admin-assistant', icon: '🤖', label: '4. AI 업무비서' },
       { section: '교육관리' },
       { id: 'admin-instructors', icon: '🎤', label: '1. 강사섭외' },
       { id: 'edu-plan', icon: '🗒️', label: '2. 교육계획' },
@@ -45,8 +46,8 @@
       { id: 'edu-report', icon: '📄', label: '6. 결과보고' },
       { id: 'admin-esaram', icon: '🔗', label: '7. 상시학습' },
       { section: '성과관리' },
-      { id: 'admin-assessments', icon: '🧭', label: '1. 역량진단 (연 1회)' },
-      { id: 'perf-annual', icon: '📊', label: '2. 연간 교육현황' },
+      { id: 'perf-annual', icon: '📊', label: '1. 연간 교육현황' },
+      { id: 'admin-assessments', icon: '🧭', label: '2. 역량진단 (연 1회)' },
       { id: 'admin-ai-report', icon: '🤖', label: '3. AI 교육성과 보고비서' },
       { section: '목록관리' },
       { id: 'admin-roster', icon: '🗂️', label: '1. 교육생 목록' },
@@ -248,11 +249,13 @@
           <span class="sp-role-badge role-${esc(session.role)}">${esc(roleMeta.badge)}</span>
           ${unitInfo.managerRecord?.autoAssigned ? '<span class="sp-auto-tag">샘플 자동지정</span>' : ''}
         </div>
-        <div class="sp-name">${esc(emp.name)} <span>${esc(emp.rank)}</span></div>
-        <div class="sp-org">${esc(emp.org)} &gt; ${esc(emp.bureau)} &gt; ${esc(emp.dept)}</div>
-        <div class="sp-scope">
-          <strong>조회 범위:</strong>
-          ${isPersonalOnMgr ? '본인 (나의 화면 전환 중)' : esc(unitInfo.label)}
+        <div class="sp-name">${esc(emp.name)} <span>${esc(emp.rank)}</span><button type="button" class="sp-toggle" aria-expanded="false" aria-controls="sp-detail" title="소속 · 조회 범위 보기">▾</button></div>
+        <div class="sp-detail" id="sp-detail" hidden>
+          <div class="sp-org">${esc(emp.org)} &gt; ${esc(emp.bureau)} &gt; ${esc(emp.dept)}</div>
+          <div class="sp-scope">
+            <strong>조회 범위:</strong>
+            ${isPersonalOnMgr ? '본인 (나의 화면 전환 중)' : esc(unitInfo.label)}
+          </div>
         </div>
       </div>
 
@@ -288,11 +291,20 @@
       </nav>
 
       <div class="sidebar-slogan-box">
-        <div class="slogan-kicker">AI Competency 360</div>
-        <div class="slogan-main">“AI 역량의 시작부터 성장까지, AI 360°”</div>
-        <div class="slogan-sub">※ 본 시스템의 모든 인원(1,000명)과 실적 수치는 보고·시연용 가상 샘플입니다.</div>
+        <div class="slogan-kicker">AI 360</div>
+        <div class="slogan-main">“교육 업무, AI가 한 바퀴에”</div>
+        <div class="slogan-sub">※ 인원 · 실적은 시연용 가상 데이터</div>
       </div>
     `;
+
+    // 프로필 상세(소속 · 조회 범위) 펼치기
+    navEl.querySelector('.sp-toggle')?.addEventListener('click', (ev) => {
+      const btn = ev.currentTarget;
+      const box = navEl.querySelector('.sp-detail');
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      if (box) box.hidden = !open;
+    });
 
     // 특장점 소개 버튼
     navEl.querySelector('#side-btn-intro')?.addEventListener('click', () => {
@@ -413,122 +425,85 @@
         <ul class="intro-feat-bullets">${bullets.map((x) => `<li>${x}</li>`).join('')}</ul>
         <button class="btn btn-sm btn-outline btn-block mt-auto" data-intro-nav="${nav}">${btn} →</button>
       </div>`;
+    const Loop = window.AI360Loop;
+    const PS = [
+      ['업무단계가 많아 누락 · 지연', '업무절차를 한눈에! 업무절차 자동화 · 할 일 안내', `업무시간 ▼${pct}%`, 'admin-dashboard'],
+      ['교육 문의(민원) 응대 부담', 'AI 교육 도우미 즉시 응답', '문의 즉시 응답', 'admin-assistant'],
+      ['교육 이력 관리 분산', '이력 자동 누적 · 실시간 현황', '스마트 교육관리', 'admin-edu-status']
+    ];
+    const DIFF = [
+      ['🧭', '업무 내비게이션', 'AI가 단계마다 「지금 할 일」을 먼저 안내', 'admin-dashboard'],
+      ['💬', '말로 시키는 업무비서', '"강사 추천해줘" 한마디로 조회 · 초안 · 실행', 'admin-assistant'],
+      ['🔁', '쓸수록 똑똑해지는 강사 추천', '강의평가가 쌓일수록 정확해지고, 범정부 강사풀로 공유', 'admin-instructors'],
+      ['🙋', '민원 자동응답 → 담당자 접수', 'AI가 먼저 답하고, 못 답한 문의만 담당자에게', 'admin-assistant'],
+      ['⚖️', '검증 가능한 AI', '근거 데이터 공개 · 두 AI 모델 결과 비교', 'admin-ai-settings'],
+      ['📱', 'QR 원스톱', '신청 · 출석 · 만족도를 휴대폰 하나로 (종이 0장)', 'student-qr']
+    ];
+    const SPREAD = ['🔌 모델 비종속 (Gemma · EXAONE · HyperCLOVA X 등)', '🔑 API 키 없이도 구동', '🏛️ 설정 파일 1곳으로 타 기관 이식', '📚 직무 · 법정교육까지 확장'];
     container.innerHTML = `
       <div class="intro-container">
-        <div class="intro-hero">
-          <div class="intro-hero-tag"><span>✨</span> 공공기관 AI 역량 전주기 관리 플랫폼</div>
-          <h1 class="intro-hero-title">AI 역량의 시작부터 성장까지, <span>AI 360°</span></h1>
-          <p class="intro-hero-desc">
-            교육생에게는 <strong>진단 → 맞춤 교육 → 피드백</strong>을, 교육 담당자에게는 <strong>강사섭외부터 현황관리·보고까지</strong> 한 흐름으로.<br>
-            반복되는 행정은 QR·자동화가, 판단이 필요한 문서는 생성형 AI가 초안을 만듭니다.
-          </p>
-          <div class="intro-hero-stats">
-            <div class="intro-stat-item"><div class="intro-stat-num">${h(before)}h → ${h(after)}h</div><div class="intro-stat-lbl">교육 1과정 담당자 업무시간 (▼${pct}%, 추정)</div></div>
-            <div class="intro-stat-item"><div class="intro-stat-num">0장</div><div class="intro-stat-lbl">종이 명부·설문지 — 신청·출석·만족도 모두 QR</div></div>
-            <div class="intro-stat-item"><div class="intro-stat-num">+6.8점</div><div class="intro-stat-lbl">교육 수료자 하반기 AI 역량 상승</div></div>
+        <div class="intro-hero intro-hero-360">
+          <div class="intro-hero-main">
+            <h1 class="intro-hero-title">교육 업무 ${SV.length}단계,<br><span>AI 360</span>이 한 바퀴에</h1>
+            <p class="intro-hero-desc">반복 업무는 자동화, 문서와 문의는 AI가 처리합니다.</p>
+            <div class="intro-hero-stats">
+              <div class="intro-stat-item"><div class="intro-stat-num">▼${pct}%</div><div class="intro-stat-lbl">업무시간 단축 (${h(before)}h → ${h(after)}h)</div></div>
+              <div class="intro-stat-item"><div class="intro-stat-num">즉시 응답</div><div class="intro-stat-lbl">교육 문의 AI 자동 응답</div></div>
+              <div class="intro-stat-item"><div class="intro-stat-num">스마트 교육관리</div><div class="intro-stat-lbl">이력 자동 누적 · 종이 명부 0장</div></div>
+            </div>
+            <div class="ix-hero-actions">
+              <button id="btn-intro-open-guide" class="btn btn-primary">🎯 시연 가이드</button>
+              <button id="btn-intro-go-dash" class="btn ix-btn-ghost">업무절차 대시보드 →</button>
+            </div>
+          </div>
+          <div class="intro-hero-ring">${Loop.ringSVG()}</div>
+        </div>
+
+        <div class="card p-20 mb-16">
+          <span class="section-eyebrow">문제 → 해결 → 기대효과</span>
+          <h2 class="intro-h2">현장의 불편, 담당 공무원이 AI로 직접 해결</h2>
+          <div class="ix-ps">
+            ${PS.map(([p, s, e, nav]) => `<button class="ix-ps-item" data-intro-nav="${nav}"><span class="ix-prob">${p}</span><span class="ix-arrow">↓</span><span class="ix-sol">${s}</span><span class="ix-arrow">↓</span><span class="ix-eff">${e}</span></button>`).join('')}
           </div>
         </div>
 
-        <!-- 1. 담당자: 업무가 이렇게 줄어든다 -->
         <div class="card p-20 mb-16">
           <div class="card-header mb-12">
             <div>
-              <span class="section-eyebrow">교육 담당자</span>
-              <h2 class="intro-h2">교육 1건, 7단계 업무가 이렇게 줄어듭니다</h2>
+              <span class="section-eyebrow">교육 1과정 · 담당자 실무 기준</span>
+              <h2 class="intro-h2">업무시간 ${h(before)}시간 → ${h(after)}시간</h2>
             </div>
             <button class="btn btn-ai" data-intro-nav="admin-dashboard">업무절차 대시보드 →</button>
           </div>
           <div class="intro-steps">
-            ${SV.map(([id, lb, b, a, from, to], i) => `
+            ${SV.map(([id, lb, b, a], i) => `
               <button class="intro-step" data-intro-nav="${id}">
                 <span class="is-no">${i + 1}</span>
                 <strong>${lb}</strong>
-                <span class="is-time"><s>${h(b)}h</s> → <b>${a < 60 ? a + '분' : h(a) + 'h'}</b></span>
-                <small>${to}</small>
+                <span class="is-time"><s>${b < 60 ? b + '분' : h(b) + 'h'}</s> → <b>${a < 60 ? a + '분' : h(a) + 'h'}</b></span>
               </button>`).join('')}
           </div>
         </div>
 
-        <!-- 1-2. 교육현황 자동관리 대시보드 -->
-        ${(() => {
-          const d = Store.getDB();
-          const ys = d.courses.filter((c) => (c.date || '').startsWith('2026'));
-          const sums = ys.map((c) => Store.getCourseSummary(c.id));
-          const enr = sums.reduce((x, s) => x + s.enrollList.length, 0);
-          const comp = sums.reduce((x, s) => x + s.completeList.length, 0);
-          const sat = sums.filter((s) => s.satList.length);
-          const satAvg = sat.length ? (sat.reduce((x, s) => x + Number(s.satOverallAvg), 0) / sat.length).toFixed(2) : '-';
-          const pts = [
-            ['🔄', '입력 없이 실시간 집계', 'QR 신청·출석·만족도가 쌓이는 즉시 현황판에 반영 — 엑셀 취합 0회'],
-            ['🏢', '조직별 드릴다운', '기관 → 실·국 → 부서로 눌러 들어가며 역량·이수율 비교'],
-            ['📈', '추이 · 분포 자동 차트', '월별 수료·만족도 추이, 역량 등급 분포를 자동으로 그림'],
-            ['📄', '보고서 원클릭', '기간 지정 PDF · 엑셀 다운로드, 기관장 1페이지 보고서']
-          ];
-          return `
         <div class="card p-20 mb-16">
-          <div class="card-header mb-12">
-            <div>
-              <span class="section-eyebrow">교육 담당자 · 현황 관리</span>
-              <h2 class="intro-h2">교육현황 자동관리 대시보드</h2>
-            </div>
-            <button class="btn btn-outline" data-intro-nav="admin-edu-status">교육현황 대시보드 →</button>
-          </div>
-          <div class="intro-live">
-            <div><small>올해 운영 과정</small><strong>${ys.length}</strong></div>
-            <div><small>신청</small><strong>${enr.toLocaleString()}</strong></div>
-            <div><small>수료</small><strong>${comp.toLocaleString()}</strong></div>
-            <div><small>이수율</small><strong>${enr ? Math.round(comp / enr * 1000) / 10 : 0}%</strong></div>
-            <div><small>평균 만족도</small><strong>${satAvg}</strong></div>
-            <span class="intro-live-tag">● 지금 데이터로 자동 계산</span>
-          </div>
-          <div class="intro-points">
-            ${pts.map(([i, t, x]) => `<div class="intro-point"><span>${i}</span><div><strong>${t}</strong><small>${x}</small></div></div>`).join('')}
-          </div>
-        </div>`;
-        })()}
-
-        <!-- 2. 생성형 AI -->
-        <div class="card p-20 mb-16">
-          <div class="card-header mb-16">
-            <div>
-              <span class="section-eyebrow">생성형 AI · 모델 비종속 · 근거 표시</span>
-              <h2 class="intro-h2">담당자의 일을 덜어주는 AI</h2>
-            </div>
-            <span class="badge-subtle">Gemma · EXAONE · GPT-OSS · HyperCLOVA X · Solar 교체 가능 / 키 없이도 내장 엔진 구동</span>
-          </div>
-          <div class="intro-features-grid">
-            ${card('NEW · 대화형', 'purple', '🤖', 'AI 업무비서', '말로 시키면 데이터를 찾아 정리하고 실행 버튼까지 준비합니다.', ['"오늘 할 일 알려줘" · "미신청자 독려해줘"', '강사 추천 → 섭외 요청 등록, 결과보고서 초안', '실행은 항상 담당자가 확인 후 클릭'], 'admin-assistant', 'AI 업무비서 체험')}
-            ${card('강사섭외', 'blue', '🎤', 'AI 강사 추천 · 안내 문구', '주제·시기만 고르면 강사풀에서 근거와 함께 추천합니다.', ['강사풀 체크 또는 AI 추천 → [선택] → 섭외 요청', '행정망 메신저 · 공직자 통합메일 문구 자동 작성', '강의 후 평가가 쌓여 추천이 정확해짐'], 'admin-instructors', '강사섭외 체험')}
-            ${card('교육계획', 'indigo', '🗒️', '교육계획서 AI 초안', '섭외 정보와 역량진단 결과로 계획서를 쓰고 바로 교육으로 등록합니다.', ['시간표·운영방법·기대효과 자동 구성', '등록 즉시 QR 3종·안내문·결과보고 틀 생성'], 'edu-plan', '교육계획 체험')}
-            ${card('피드백 · 보고', 'green', '📝', '만족도 요약 · 결과보고 초안', '자유의견을 개선 요청별로 묶고, 실적과 함께 결과보고서를 씁니다.', ['근거 데이터 펼쳐보기로 수치 검증', '연간 현황 · 기관장 보고 문서까지'], 'edu-report', '결과보고 체험')}
-            ${card('교육생', 'amber', '🧭', 'AI 학습 코치', '개인 진단 결과를 해석해 지금 신청할 과정으로 3단계 학습경로를 제시합니다.', ['보완 영역 → 심화 단계까지 경로화', '상시학습 80시간 달성 계획'], 'student-ai-coach', 'AI 학습 코치 체험')}
-            ${card('확산 · 이식성', 'blue', '⚙️', '모델 비종속 AI 엔진', 'OpenAI 호환 규격 하나로 어떤 모델이든 주소만 바꿔 연결합니다.', ['연결 실패 시 내장 엔진 자동 대체 → 무중단', '성명 등 식별정보는 AI에 보내지 않음'], 'admin-ai-settings', 'AI 모델 설정 보기')}
+          <span class="section-eyebrow">창의성 · 차별점</span>
+          <h2 class="intro-h2">AI 360만의 방식</h2>
+          <div class="ix-feats">
+            ${DIFF.map(([ic, t, d, nav]) => `<button class="ix-feat" data-intro-nav="${nav}"><span class="ix-feat-ico">${ic}</span><span><strong>${t}</strong><small>${d}</small></span></button>`).join('')}
           </div>
         </div>
 
-        <!-- 3. 기반 -->
-        <div class="card p-20">
-          <div class="card-header mb-16">
-            <div>
-              <span class="section-eyebrow">공공기관 운영 기반</span>
-              <h2 class="intro-h2">진단부터 상시학습까지, 끊기지 않게</h2>
-            </div>
-          </div>
-          <div class="intro-features-grid">
-            ${card('진단', 'green', '📊', '7개 영역 AI 역량진단 (연 1회)', '개인 강점·보완점을 진단하고 맞춤 과정을 연결합니다.', ['레이더 차트 · 회차별 성장 추이', '진단 결과 → 강사 추천·교육계획 근거'], 'student-assessment', 'AI 역량진단 체험')}
-            ${card('행정망 연계', 'indigo', '🔗', '상시학습 2가지 등록', '직접 등록 안내와 e사람 자동 반영을 모두 지원합니다.', ['수료 즉시 e사람 반영(모의 API) · 자동 안내', '교재는 공개 즉시 교육생 「교재 확인」에'], 'admin-esaram', '상시학습 보기')}
-            ${card('권한 · 모바일', 'purple', '🛡️', '5단계 권한 · 모바일 QR', '교육생부터 총괄관리자까지 조직 범위를 나누고, 앱 설치 없이 휴대폰으로 씁니다.', ['부서·실국·소속기관 담당자 독려 기능', 'QR 스캔 3초 만에 출석·만족도'], 'student-qr', 'QR 출석 체험')}
-          </div>
-          <div class="intro-guide-row">
-            <button id="btn-intro-open-guide" class="btn btn-primary">🎯 시연 시나리오 가이드</button>
-            <button id="btn-intro-go-dash" class="btn btn-outline">🏠 메인 대시보드로</button>
-          </div>
+        <div class="card p-20 mb-16">
+          <span class="section-eyebrow">확산</span>
+          <h2 class="intro-h2">어느 기관이든 바로 이식</h2>
+          <div class="ix-chips">${SPREAD.map((x) => `<span class="ix-chip">${x}</span>`).join('')}</div>
         </div>
       </div>
     `;
 
     // 이벤트 리스너 연결
     container.querySelectorAll('[data-intro-nav]').forEach((btn) => {
+      btn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); btn.dispatchEvent(new Event('click')); } });
       btn.addEventListener('click', () => {
         const targetMenu = btn.dataset.introNav;
         if (/^(admin|edu|perf|list)-/.test(targetMenu)) {
@@ -550,9 +525,8 @@
     });
 
     container.querySelector('#btn-intro-go-dash')?.addEventListener('click', () => {
-      const sess = Store.getSession();
-      const defaultMenu = sess.role === 'student' ? 'student-dashboard' : sess.role === 'admin' ? 'admin-dashboard' : 'mgr-overview';
-      Store.setActiveMenu(defaultMenu);
+      Store.switchRole('admin');
+      Store.setActiveMenu('admin-dashboard');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
@@ -782,14 +756,11 @@
 
     const totalHours = periodCompletions.reduce((acc, c) => acc + (c.hours || 0), 0);
     const avgSat = periodSats.length
-      ? (periodSats.reduce((a, s) => a + (s.scores.q1 + s.scores.q2 + s.scores.q3 + s.scores.q4 + s.scores.q5) / 5, 0) / periodSats.length).toFixed(2)
-      : '4.62';
+      ? (periodSats.reduce((a, s) => { const v = Object.values(s.scores || {}).map(Number); return a + (v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0); }, 0) / periodSats.length).toFixed(2)
+      : '-';
 
     // 소속기관별 통계 요약 (콤팩트 7개 기관)
-    const orgSummaries = [
-      '산업통상부 본부', '국가기술표준원', '무역위원회', '경제자유구역기획단',
-      '광업등록사무소', '자유무역지역관리원', '전기위원회'
-    ].map((orgName) => {
+    const orgSummaries = (db.orgs || []).map((o) => o.name || o).map((orgName) => {
       const orgEmps = db.employees.filter((e) => e.org === orgName);
       const orgEmpIds = new Set(orgEmps.map((e) => e.id));
       const orgCompCount = periodCompletions.filter((comp) => orgEmpIds.has(comp.employeeId)).length;
@@ -797,7 +768,7 @@
       
       // 역량 점수
       const orgAss = db.assessment_responses.filter((a) => orgEmpIds.has(a.employeeId));
-      const avgScore = orgAss.length > 0 ? (orgAss.reduce((sum, a) => sum + a.totalScore, 0) / orgAss.length).toFixed(1) : '72.4';
+      const avgScore = orgAss.length > 0 ? (orgAss.reduce((sum, a) => sum + a.totalScore, 0) / orgAss.length).toFixed(1) : '0';
       const gInfo = getGradeInfo(Number(avgScore));
 
       return {
@@ -818,7 +789,7 @@
             <h1 class="doc-main-title" style="font-size:17px;margin:2px 0;font-weight:900;color:#09192b;">2026년도 「AI 360」 집합교육 및 직원 역량 성과 보고 (기관장 요약)</h1>
           </div>
           <div style="font-size:9.5px;text-align:right;color:#475569;line-height:1.3;">
-            <div><strong>보고 대상:</strong> 산업통상부 장관 및 각급 소속기관장</div>
+            <div><strong>보고 대상:</strong> ${window.AI360Config.ORG_NAME} 장관 및 각급 소속기관장</div>
             <div><strong>보고 기준일:</strong> 2026. 11. 02. | <strong>조회 기간:</strong> ${esc(startDate)} ~ ${esc(endDate)}</div>
           </div>
         </div>
@@ -882,52 +853,43 @@
         <!-- 3. 교육 전후 역량 상승 효과 분석 -->
         <div class="doc-section">
           <div class="doc-sec-title">3. 집합교육 수료 여부에 따른 직원 AI 역량 향상 실증 분석</div>
-          <table class="doc-table compact text-center">
+          ${(() => {
+            const G = window.AI360Loop.growth();
+            if (!G) return '<p>진단 회차가 2회 이상 쌓이면 자동으로 분석됩니다.</p>';
+            return `<table class="doc-table compact text-center">
             <thead>
               <tr style="background:#f1f5f9;">
                 <th>수료 구분</th>
                 <th>분석 대상자</th>
-                <th>2026 상반기 평균</th>
-                <th>2026 하반기 평균</th>
+                <th>${esc(G.roundLabels[0])}</th>
+                <th>${esc(G.roundLabels[1])}</th>
                 <th>역량 향상폭 (Δ)</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td><strong>2과정 이상 수료군</strong></td>
-                <td>340명</td>
-                <td>68.2점</td>
-                <td><strong>75.0점</strong></td>
-                <td><strong style="color:#059669;">+6.8점 상승 ▲</strong></td>
-              </tr>
-              <tr>
-                <td><strong>1과정 수료군</strong></td>
-                <td>420명</td>
-                <td>67.5점</td>
-                <td><strong>71.8점</strong></td>
-                <td><strong>+4.3점 상승 ▲</strong></td>
-              </tr>
-              <tr>
-                <td><strong>미수료군 (교육 미참가)</strong></td>
-                <td>240명</td>
-                <td>66.9점</td>
-                <td><strong>67.8점</strong></td>
-                <td>+0.9점 (유의차 미미)</td>
-              </tr>
+              ${G.rows.map((r, i) => `<tr>
+                <td><strong>${esc(r.label)}</strong></td>
+                <td>${r.n.toLocaleString()}명</td>
+                <td>${r.before}점</td>
+                <td><strong>${r.after}점</strong></td>
+                <td><strong style="${i < 2 ? 'color:#059669;' : ''}">${r.delta >= 0 ? '+' : ''}${r.delta}점</strong></td>
+              </tr>`).join('')}
             </tbody>
           </table>
+          <div style="font-size:9.5px;color:#64748b;margin-top:3px;">※ 두 회차 진단에 모두 응답한 직원 기준, 하반기 진단 응답 시점까지의 수료 이력으로 구분 · 현재 데이터로 자동 계산</div>`;
+          })()}
         </div>
 
         <!-- 4. 주요 성과 및 향후 추진 계획 (단 1페이지 규격 내 엄격 요약) -->
         <div class="doc-section">
           <div class="doc-sec-title">4. 주요 성과 및 향후 계획 (종합 의견)</div>
-          <div class="doc-pre">○ [행정 혁신] 단일 과정 등록으로 QR 3종, 계획서·안내문 공문서, 현장 출결, 결과보고서 자동 생성하여 교육 행정 소요 시간 85% 절감
-○ [역량 실증] 2과정 이상 집합교육 수료 직원의 하반기 역량 점수가 미수료군 대비 뚜렷하게 상승(+6.8점)하여 실무 실습 중심 교육 실효성 입증
+          <div class="doc-pre">○ [행정 혁신] 단일 과정 등록으로 QR 3종, 계획서·안내문 공문서, 현장 출결, 결과보고서 자동 생성하여 교육 1과정 담당자 업무 ${window.AI360Loop.savingSummary().pct}% 절감(담당자 실무 기준)
+${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 실증] 수료 직원의 재진단 역량 점수가 평균 +${G.doneDelta}점 상승하여 미수료군(+${G.noneDelta}점) 대비 ${G.gap}점 높음 — 진단→교육→재진단 순환 효과` : '○ [역량 실증] 재진단 결과 축적 후 자동 분석'; })()}
 ○ [향후 계획] 보완 영역(프롬프트 설계·공공데이터 분석) 중심 소규모 맞춤 클리닉을 확대하고 미이수 단위 집중 독려 추진</div>
         </div>
 
         <div class="doc-footer-meta">
-          <div>발행: 산업통상부 AI 360 플랫폼 (AI Competency 360) · 고정 시드 기반 가상 샘플 데이터</div>
+          <div>발행: ${window.AI360Config.ORG_NAME} AI 360 플랫폼 (AI 역량관리 업무 자동화) · 고정 시드 기반 가상 샘플 데이터</div>
           <div>※ 본 보고서는 캘린더 날짜 기간을 반영하여 <strong>A4 단 1장</strong>으로 자동 요약된 공식 보고서입니다.</div>
         </div>
       </div>
@@ -990,7 +952,7 @@
       <div class="official-doc-sheet exec-summary-sheet one-page-strict">
         <div class="doc-header-band" style="margin-bottom:6px;padding-bottom:4px;border-bottom:1.5px solid #0f2942;display:flex;justify-content:space-between;align-items:flex-end;">
           <div>
-            <div class="doc-header-org" style="font-size:10px;color:#1e3a8a;font-weight:800;letter-spacing:1px;">산업통상부 및 6개 소속기관 AI 360 대시보드 리포트</div>
+            <div class="doc-header-org" style="font-size:10px;color:#1e3a8a;font-weight:800;letter-spacing:1px;">${window.AI360Config.ORG_SCOPE} AI 360 대시보드 리포트</div>
             <h1 class="doc-main-title" style="font-size:17px;margin:2px 0;font-weight:900;color:#09192b;">AI 360 대시보드 종합 운영 실적 보고서</h1>
           </div>
           <div style="font-size:9.5px;text-align:right;color:#475569;">
@@ -1060,11 +1022,16 @@
                 <th>수료건수</th>
                 <th>필수교육 이수율</th>
                 <th>평균 역량점수</th>
-                <th>최우수(S·A) 비율</th>
+                <th>선도·심화 비율</th>
               </tr>
             </thead>
             <tbody>
-              ${wholeStats.orgComparison.slice(0, 7).map((og) => `
+              ${(wholeStats.orgComparison || (db.orgs || []).map((o) => {
+                const st = Store.computeUnitAnalytics({ org: o.name });
+                const g = st.gradeCounts || {};
+                const assessed = Object.keys(g).filter((k) => k !== '미진단').reduce((a, k) => a + g[k], 0);
+                return { org: o.name, headcount: st.headcount, completionCount: st.completedUniqueCount, requiredRate: st.reqCompletionRate, avgScore: Number(st.avgCompetencyScore || 0), saRatio: assessed ? Math.round(((g['선도'] || 0) + (g['심화'] || 0)) / assessed * 1000) / 10 : 0 };
+              })).slice(0, 7).map((og) => `
                 <tr>
                   <td style="text-align:left;"><strong>${esc(og.org)}</strong></td>
                   <td>${og.headcount}명</td>
@@ -1079,7 +1046,7 @@
         </div>
 
         <div class="doc-footer-meta">
-          <div>발행 시스템: 산업통상부 AI 360 플랫폼 (AI Competency 360)</div>
+          <div>발행 시스템: ${window.AI360Config.ORG_NAME} AI 360 플랫폼 (AI 역량관리 업무 자동화)</div>
           <div>※ 본 대시보드 리포트는 캘린더 기간 데이터를 기반으로 자동 집계된 A4 1장 요약 보고서입니다.</div>
         </div>
       </div>
@@ -1421,52 +1388,69 @@
     const html = `
       <div class="modal-header">
         <div>
-          <span class="section-eyebrow">발표자 · 보고자용 인터랙티브 시연 네비게이터</span>
-          <h3>🎯 「AI 360」 핵심 시연 시나리오 (원클릭 이동)</h3>
+          <span class="section-eyebrow">시연 가이드</span>
+          <h3>🎯 핵심 시연 시나리오</h3>
         </div>
         <button class="modal-close-btn" data-close-modal="1">✕</button>
       </div>
       <div class="modal-body guide-steps-list">
+        <div class="guide-step-card" style="border-color:#bfdbfe;background:#eff6ff">
+          <div class="gs-num">360°</div>
+          <div class="gs-body">
+            <h4>AI 360 한눈에 보기</h4>
+            <p>업무 9단계 · 단축 효과</p>
+          </div>
+          <button class="btn btn-sm btn-primary" data-guide-act="loop">소개 →</button>
+        </div>
         <div class="guide-step-card" style="border-color:#a7f3d0;background:#ecfdf5">
           <div class="gs-num">START</div>
           <div class="gs-body">
-            <h4>[교육 담당자] 업무가 이렇게 줄어든다 — 업무절차 대시보드 · AI 업무비서</h4>
-            <p>교육 1과정 담당자 업무 48시간 → 약 3시간. AI 업무비서에게 "오늘 할 일 알려줘", "바이브코딩 12월 강사 추천해줘"처럼 말로 시키면 조회·초안·실행 버튼까지 준비합니다.</p>
+            <h4>업무절차 대시보드 · AI 업무비서</h4>
+            <p>${window.AI360Loop.savingSummary().beforeH}h → ${window.AI360Loop.savingSummary().afterH}h · 말로 시키는 업무</p>
           </div>
-          <button class="btn btn-sm btn-primary" data-guide-act="start">업무 절감 보기 →</button>
+          <button class="btn btn-sm btn-primary" data-guide-act="start">업무 절감 →</button>
         </div>
         <div class="guide-step-card" style="border-color:#c7d2fe;background:#f5f7ff">
           <div class="gs-num">AI ①</div>
           <div class="gs-body">
-            <h4>[교육 담당자] 강사풀(강사추천 AI) → 선택 → 섭외 요청 → 확정 → 교육계획</h4>
-            <p>주제 「바이브코딩」·12월로 AI 추천 의견과 순위를 확인하고, 강사를 선택해 섭외 요청 메일을 AI로 작성합니다. 확정 시 안내문 발송, 교육계획서 초안까지 이어집니다.</p>
+            <h4>강사 추천 → 섭외 → 교육계획</h4>
+            <p>AI 강사 추천 · 안내문 · 계획서 초안</p>
           </div>
-          <button class="btn btn-sm btn-primary" data-guide-act="ai1">강사 섭외 →</button>
+          <button class="btn btn-sm btn-primary" data-guide-act="ai1">강사섭외 →</button>
         </div>
 
         <div class="guide-step-card" style="border-color:#c7d2fe;background:#f5f7ff">
           <div class="gs-num">AI ②</div>
           <div class="gs-body">
-            <h4>[교육 담당자] 만족도 자유의견 AI 요약 → 결과보고서 AI 초안 → 기관장 보고 초안</h4>
-            <p>「보도자료·보고서 생성형 AI 실무」 과정의 자유의견을 AI가 요약하고, 결과보고서 3개 항목과 기관장 1페이지 보고를 초안으로 작성합니다.</p>
+            <h4>만족도 요약 → 결과보고</h4>
+            <p>자유의견 AI 요약 · 결과보고서 초안</p>
           </div>
-          <button class="btn btn-sm btn-primary" data-guide-act="ai2">만족도 요약 →</button>
+          <button class="btn btn-sm btn-primary" data-guide-act="ai2">만족도 →</button>
         </div>
 
         <div class="guide-step-card" style="border-color:#c7d2fe;background:#f5f7ff">
           <div class="gs-num">AI ③</div>
           <div class="gs-body">
-            <h4>[교육생] AI 학습 코치 — 진단 해석 · 3단계 학습경로 · 상시학습 80시간 계획 (e사람 연계)</h4>
-            <p>교육생(박선하 사무관) 화면에서 AI 코칭 리포트를 생성하고 학습경로 과정을 바로 신청합니다.</p>
+            <h4>AI 학습 코치 (교육생)</h4>
+            <p>진단 해석 · 3단계 학습경로</p>
           </div>
-          <button class="btn btn-sm btn-primary" data-guide-act="ai3">AI 학습 코치 →</button>
+          <button class="btn btn-sm btn-primary" data-guide-act="ai3">학습 코치 →</button>
+        </div>
+
+        <div class="guide-step-card" style="border-color:#c7d2fe;background:#f5f7ff">
+          <div class="gs-num">AI ④</div>
+          <div class="gs-body">
+            <h4>AI 교육 도우미 (교육생)</h4>
+            <p>교육 문의 즉시 응답 · 신청 처리</p>
+          </div>
+          <button class="btn btn-sm btn-primary" data-guide-act="ai4">교육 도우미 →</button>
         </div>
 
         <div class="guide-step-card">
           <div class="gs-num">STEP 1</div>
           <div class="gs-body">
-            <h4>[총괄 관리자] 교육 등록 → QR 3종 · 계획서 · 안내문 자동 생성</h4>
-            <p>반복 행정업무(계획서 작성, 안내문 생성, 대상자 추출)를 1회 등록으로 자동화하는 기능을 시연합니다.</p>
+            <h4>교육 등록</h4>
+            <p>QR 3종 · 계획서 · 안내문 자동 생성</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="step1">이동 →</button>
         </div>
@@ -1474,8 +1458,8 @@
         <div class="guide-step-card">
           <div class="gs-num">STEP 2</div>
           <div class="gs-body">
-            <h4>[현장 QR 시뮬레이션] 신청 → 현장 출석·수료 인증 → 만족도 5문항 응답</h4>
-            <p>휴대폰 없이도 당일 교육(CRS-008)의 출석 QR 스캔 시뮬레이션을 눌러 즉시 수료·만족도가 집계되는 흐름을 시연합니다.</p>
+            <h4>QR 출석 · 만족도</h4>
+            <p>스캔 즉시 수료 · 자동 집계</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="step2">QR 시뮬레이터 →</button>
         </div>
@@ -1483,8 +1467,8 @@
         <div class="guide-step-card">
           <div class="gs-num">STEP 3</div>
           <div class="gs-body">
-            <h4>[총괄 관리자] 현장 사진 첨부 &amp; 결과보고서 A4 인쇄 / PDF 저장</h4>
-            <p>집계된 신청·수료율과 만족도, 현장 사진(최대 4장)이 공문서 양식 결과보고서에 자동 배치되는 화면을 확인합니다.</p>
+            <h4>결과보고서 출력</h4>
+            <p>실적 · 사진 자동 배치 · A4/PDF</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="step3">결과보고서 →</button>
         </div>
@@ -1492,8 +1476,8 @@
         <div class="guide-step-card">
           <div class="gs-num">STEP 4</div>
           <div class="gs-body">
-            <h4>[교육생 화면] 7문항 AI 역량 진단 → 강점/보완 분석 → 맞춤 교육 추천</h4>
-            <p>교육생(박선하 사무관) 화면에서 7축 역량 레이더, 회차별 성장 그래프, 보완영역 기반 추천 과정을 확인합니다.</p>
+            <h4>역량진단 (교육생)</h4>
+            <p>7개 영역 진단 · 맞춤 교육 추천</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="step4">교육생 화면 →</button>
         </div>
@@ -1501,8 +1485,8 @@
         <div class="guide-step-card">
           <div class="gs-num">STEP 5</div>
           <div class="gs-body">
-            <h4>[5단계 권한 비교] 소속기관 · 실·국 · 부서 담당자 조회 범위 및 독려</h4>
-            <p>실·국 담당자(기획조정실 차태빈 과장)로 전환하여 하위 부서 비교 및 전체 평균선이 표시됨을 시연합니다.</p>
+            <h4>권한별 화면</h4>
+            <p>기관 · 실국 · 부서 범위 조회 · 독려</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="step5">실·국 담당자 →</button>
         </div>
@@ -1510,8 +1494,8 @@
         <div class="guide-step-card">
           <div class="gs-num">STEP 6</div>
           <div class="gs-body">
-            <h4>[성과 보고 &amp; PDF 다운로드] 교육 수료 전·후 역량 상승 입증 &amp; 대시보드 캘린더 다운로드</h4>
-            <p>수료 과정 수에 따른 역량 상승 효과를 확인하고 캘린더 날짜 범위 대시보드 및 기관장 보고서 PDF를 다운로드합니다.</p>
+            <h4>성과 보고</h4>
+            <p>역량 상승 분석 · 기관장 보고서 PDF</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="step6">성과 보고서 →</button>
         </div>
@@ -1523,7 +1507,15 @@
       b.addEventListener('click', () => {
         const act = b.dataset.guideAct;
         closeModal();
-        if (act === 'start') {
+        if (act === 'loop') {
+          Store.switchRole('admin');
+          Store.setActiveMenu('platform-intro');
+          window.scrollTo({ top: 0 });
+        } else if (act === 'ai4') {
+          Store.switchRole('student', 'EMP-0085');
+          Store.setActiveMenu('student-dashboard');
+          setTimeout(() => { if (window.AI360Assistant) { window.AI360Assistant.open(); window.AI360Assistant.ask('상시학습 몇 시간 채웠어?'); } }, 400);
+        } else if (act === 'start') {
           Store.switchRole('admin');
           Store.setActiveMenu('admin-dashboard');
           setTimeout(() => window.AI360Assistant && window.AI360Assistant.open(), 400);

@@ -91,6 +91,12 @@
       localStorage.setItem(DB_KEY, JSON.stringify(db));
     } catch (e) {
       console.warn('localStorage 용량 제한 경고:', e);
+      // 저장 실패를 사용자에게 알림 (새로고침 시 변경 내용이 사라지지 않도록 안내)
+      const now = Date.now();
+      if (window.AI360Utils && (!saveDB._warnAt || now - saveDB._warnAt > 5000)) {
+        saveDB._warnAt = now;
+        window.AI360Utils.showToast('브라우저 저장 공간이 가득 차 방금 변경 내용이 저장되지 않았습니다. 첨부 사진·교재 파일을 줄이거나 상단 [초기화] 후 다시 시도하세요.', 'error');
+      }
     }
     if (emit) notify();
   }
@@ -208,7 +214,7 @@
   function getManagerUnitForEmployee(role, empId) {
     const emp = getEmployeeById(empId) || db.employees[0];
     if (role === 'admin') {
-      return { level: 'admin', org: null, bureau: null, dept: null, label: '전 기관 총괄 (산업통상부 및 6개 소속기관)' };
+      return { level: 'admin', org: null, bureau: null, dept: null, label: `전 기관 총괄 (${window.AI360Config.ORG_SCOPE})` };
     }
     const assigned = db.org_managers.find((m) => m.level === role && m.employeeId === empId);
     if (assigned) {

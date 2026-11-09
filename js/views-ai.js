@@ -432,7 +432,7 @@
       topic: state.recForm.topic,
       courseTitle,
       proposedDate: course ? `${course.date} ${course.startTime}~${course.endTime}` : date,
-      target: course ? window.AI360Seed.formatTargetSummary(course) : '산업통상부 및 소속기관 직원',
+      target: course ? window.AI360Seed.formatTargetSummary(course) : `${window.AI360Config.ORG_NAME} 및 소속기관 직원`,
       place: course ? course.place : '',
       feeGrade: ins.feeGrade,
       deptName: DEPT_NAME,
@@ -661,7 +661,7 @@
       instructorTitle: ins.title,
       courseTitle: r.courseTitle,
       date: course ? `${course.date} ${course.startTime}~${course.endTime}` : (r.proposedDate || '확정 일정'),
-      place: course ? course.place : '정부세종청사 산업통상부 교육장 (동·호수 확정 후 재안내)',
+      place: course ? course.place : `정부세종청사 ${window.AI360Config.ORG_NAME} 교육장 (동·호수 확정 후 재안내)`,
       arrive: '강의 시작 30분 전',
       syllabusDue: '교육 7일 전',
       deptName: DEPT_NAME,
@@ -736,7 +736,7 @@
         </div>
         <label class="toggle-inline mb-10"><input type="checkbox" id="ev-rehire" checked> <span>재초빙 의향 있음</span></label>
         <label><span class="form-label">담당자 메모</span><textarea id="ev-note" rows="3" class="form-textarea" placeholder="예: 실습 준비 철저, 다음 기수 재초빙 희망"></textarea></label>
-        <p class="text-muted mt-6">별을 눌러 점수를 고르세요. 평가는 강사풀에 누적되어 다음 AI 추천의 「재초빙 신뢰」 근거로 쓰입니다.</p>
+        <p class="text-muted mt-6">평가는 다음 AI 강사 추천에 반영됩니다.</p>
       </div>
       <div class="modal-footer-bar"><button class="btn btn-primary" id="ev-save">평가 저장</button></div>
     `);
@@ -778,7 +778,7 @@
       date: course ? course.date : r ? r.proposedDate : '',
       startTime: course ? course.startTime : '14:00',
       endTime: course ? course.endTime : '17:00',
-      place: course ? course.place : '정부세종청사 산업통상부 대회의실',
+      place: course ? course.place : `정부세종청사 ${window.AI360Config.ORG_NAME} 대회의실`,
       capacity: course ? course.capacity : 40,
       target: course && TARGET_TYPES.includes(course.targetType) ? course.targetType : '전직원',
       instructor: ins ? `${ins.name} ${ins.title} (${ins.org})` : '',
@@ -798,7 +798,6 @@
       <div class="card-header">
         <div>
           <h3>교육계획서 초안 — AI 작성</h3>
-          <p class="text-muted">강사·일정과 역량진단 결과를 근거로 작성 · 여기 입력한 교육명·일시·장소·강사가 그대로 교육에 등록됩니다.</p>
         </div>
       </div>
       <div class="plan-layout">
@@ -1059,7 +1058,7 @@
         <div>
           <span class="section-eyebrow">성과관리 3 · AI</span>
           <h1 class="page-title">AI 교육성과 보고비서</h1>
-          <p class="page-desc">선택한 여러 교육과정을 한 번에 담아 AI가 <strong>과정 간 비교 분석 · 시사점 · 개선점</strong>을 담은 성과 보고서를 작성합니다. 검토·수정 후 보고용 문서(A4·PDF)로 출력합니다.</p>
+          <p class="page-desc">여러 과정을 묶어 비교 · 시사점 · 개선점 보고서 작성</p>
         </div>
         <div class="head-actions">${aiModeChip()}</div>
       </div>
@@ -1086,7 +1085,7 @@
               </div>
             </div>
             <textarea id="exec-edit" rows="26" class="form-textarea">${esc(ai ? ai.text : '')}</textarea>
-            <p class="text-muted mt-6">※ AI 초안은 담당자가 사실관계를 확인한 뒤 보고하십시오. (근거 데이터는 왼쪽 패널에서 확인)</p>
+            <p class="text-muted mt-6">※ AI 초안은 사실관계 확인 후 보고</p>
           </div>
         </div>
       </div>
@@ -1146,7 +1145,7 @@
   }
   function directDefaults(courseId) {
     const c = db().courses.find((x) => x.id === courseId);
-    return { courseId, title: c ? c.title : '', date: c ? c.date : '', hours: c ? c.hours : 3, org: `산업통상부 ${DEPT_NAME}`, form: '집합', topic: c ? c.topic : TOPICS[0] };
+    return { courseId, title: c ? c.title : '', date: c ? c.date : '', hours: c ? c.hours : 3, org: `${window.AI360Config.ORG_NAME} ${DEPT_NAME}`, form: '집합', topic: c ? c.topic : TOPICS[0] };
   }
   function directText(f) {
     return `[상시학습 직접 등록 안내]\n「${f.title || '교육명'}」 수료자께서는 e사람 상시학습 실적 등록 화면에서 아래 내용으로 직접 등록해 주시기 바랍니다.\n\n○ 교육날짜: ${f.date || '-'}\n○ 이수시간: ${f.hours}시간\n○ 교육주관기관: ${f.org}\n○ 교육형태: ${f.form}\n○ 교육주제: ${f.topic}\n\n※ 증빙: AI 360 수료 확인(교육생 화면) 또는 참석자 명부\n※ 문의: ${DEPT_NAME} ${DEPT_CONTACT}`;
@@ -1158,7 +1157,7 @@
     const n = db().completions.filter((c) => c.courseId === f.courseId).length;
     return `
       <div class="card ws-tab-body">
-        <div class="card-header"><div><h3>① 직접 등록 안내</h3><p class="text-muted">교육생이 e사람에 직접 등록할 5개 항목을 정해 수료자에게 안내합니다.</p></div></div>
+        <div class="card-header"><div><h3>① 직접 등록 안내</h3></div></div>
         <div class="direct-grid">
           <div class="plan-form">
             <label><span class="form-label">교육과정</span>
@@ -1246,7 +1245,6 @@
         <div class="card-header">
           <div>
             <h3>상시학습 등록 자동 안내</h3>
-            <p class="text-muted">e사람 반영과 동시에 수료자 본인의 AI 360 알림함으로 "상시학습 ○시간 등록 완료" 안내가 자동 발송됩니다.</p>
           </div>
         </div>
         <div class="grid-2-cols">
@@ -1266,7 +1264,6 @@
         <div class="card-header">
           <div>
             <h3>이수실적 전송 대기 (${pending.length}건)</h3>
-            <p class="text-muted">수료가 확정되었지만 아직 e사람에 반영되지 않은 실적입니다. 실제 운영 시에는 수료 확정과 동시에 자동 전송됩니다.</p>
           </div>
           <button class="btn btn-primary btn-lg" id="btn-esaram-send" ${pending.length ? '' : 'disabled'}>📤 e사람으로 일괄 전송 (${pending.length}건)</button>
         </div>
@@ -1303,7 +1300,7 @@
               <tr><td>DELETE</td><td><code>/training-records/{id}</code></td><td>수료 취소 시 실적 회수</td></tr>
             </tbody>
           </table>
-          <p class="text-muted mt-8">※ 실제 e사람 API는 정식 연계 협의 시 확정하며, 본 화면은 연계 구조 검증용 모의 구현입니다.</p>
+          <p class="text-muted mt-8">※ e사람 연계는 모의 구현 (정식 연계 시 확정)</p>
         </div>
         <div class="card">
           <h3 class="mb-8">연계 로그</h3>
@@ -1348,7 +1345,7 @@
         <div>
           <span class="section-eyebrow">모델 비종속 구조</span>
           <h1 class="page-title">AI 모델 연결 설정</h1>
-          <p class="page-desc">OpenAI 호환 규격(<code>/v1/chat/completions</code>) 하나로 Gemma · EXAONE · GPT-OSS · HyperCLOVA X · Solar 등 어떤 모델이든 <strong>주소와 모델명만 바꿔</strong> 교체합니다. 연결이 없거나 실패하면 내장 엔진이 자동으로 대신 생성하므로 서비스가 멈추지 않습니다.</p>
+          <p class="page-desc">주소와 모델명만 바꿔 모델 교체 (OpenAI 호환)</p>
         </div>
       </div>
       <div class="grid-2-cols mb-16">
@@ -1386,7 +1383,7 @@
         <div class="card-header">
           <div>
             <h3>모델 비교 실행 — 이식성 검증</h3>
-            <p class="text-muted">같은 근거 데이터(「${esc((db().courses.find((c) => c.id === 'CRS-002') || {}).title || '')}」 만족도 의견 요약)를 두 모델에 동시에 보내 결과를 비교합니다.</p>
+            <p class="text-muted">같은 근거 데이터로 두 모델 결과 비교</p>
           </div>
           <div class="btn-row">
             <span>A: <strong>${esc(AI.modeLabel())}</strong></span>
@@ -1595,7 +1592,7 @@
         <div>
           <span class="section-eyebrow">진단 → 교육 → 피드백 · AI</span>
           <h1 class="page-title">AI 학습 코치</h1>
-          <p class="page-desc">나의 역량 진단 결과를 AI가 해석하고, 지금 신청할 수 있는 과정으로 <strong>3단계 맞춤 학습경로</strong>와 상시학습 ${ls.target}시간 달성 계획을 제시합니다.</p>
+          <p class="page-desc">진단 결과로 3단계 맞춤 학습경로 · 상시학습 ${ls.target}시간 계획</p>
         </div>
         <div class="head-actions">${aiModeChip()}</div>
       </div>

@@ -304,7 +304,7 @@
 
     ctx.fillStyle = '#64748b';
     ctx.font = '12px "Pretendard", "Malgun Gothic", sans-serif';
-    ctx.fillText('산업통상부 AI 360 · 시연용 샘플 QR', canvas.width / 2, canvas.height - 24);
+    ctx.fillText(`${window.AI360Config.ORG_NAME} AI 360 · 시연용 샘플 QR`, canvas.width / 2, canvas.height - 24);
 
     const a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
@@ -743,7 +743,28 @@
     return downloadExcel(filename || 'export.xlsx', sheetName || 'Sheet1', data);
   }
 
+  /* 사진 용량 축소 — 브라우저 저장소(약 5MB) 한도 내 보관용 (긴 변 1280px, JPEG 0.8) */
+  function shrinkImage(file, maxSide = 1280, quality = 0.8) {
+    return new Promise((resolve) => {
+      const rd = new FileReader();
+      rd.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const k = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          try { resolve(cv.toDataURL('image/jpeg', quality)); } catch (e) { resolve(rd.result); }
+        };
+        img.onerror = () => resolve(rd.result);
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    });
+  }
+
   window.AI360Utils = {
+    shrinkImage,
     createPRNG,
     esc,
     fmtNum,

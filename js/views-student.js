@@ -516,7 +516,7 @@
         <div>
           <span class="section-eyebrow">현장 QR 무인 출결 · 수료 · 만족도 조사</span>
           <h1 class="page-title">QR 출석 인증 및 만족도 응답</h1>
-          <p class="page-desc">교육장 입구·종료 화면에 게시된 QR코드를 스마트폰으로 찍었을 때 나타나는 모바일 최적화 화면입니다.</p>
+          <p class="page-desc">교육장 QR 스캔 화면</p>
         </div>
       </div>
 
@@ -656,7 +656,7 @@
         <div>
           <span class="section-eyebrow">연 1~2회 회차형 AI 역량 측정</span>
           <h1 class="page-title">AI 역량 자가진단 (7개 영역)</h1>
-          <p class="page-desc">산식: 영역 점수 = (응답 - 1) ÷ 4 × 100 · 등급: 입문(0~39) / 기초(40~59) / 활용(60~74) / 심화(75~89) / 선도(90~100)</p>
+          <p class="page-desc">등급: 입문 0~39 · 기초 40~59 · 활용 60~74 · 심화 75~89 · 선도 90~100</p>
         </div>
       </div>
 
@@ -800,7 +800,7 @@
         <div>
           <span class="section-eyebrow">누적 학습 &amp; 역량 변화 포트폴리오</span>
           <h1 class="page-title">나의 AI 성장 기록</h1>
-          <p class="page-desc">회차별 AI 역량 진단 변화와 집합교육 신청·수료·이수시간 기록을 한눈에 확인합니다.</p>
+          <p class="page-desc">회차별 역량 변화 · 교육 이력</p>
         </div>
       </div>
 

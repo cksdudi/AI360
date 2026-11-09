@@ -222,7 +222,7 @@
           </div>
           <label class="form-label">진단 대상</label>
           <select name="targetType" class="form-select mb-16">
-            <option value="전직원">전직원 (산업통상부 및 소속기관 전체)</option>
+            <option value="전직원">전직원 (${window.AI360Config.ORG_NAME} 및 소속기관 전체)</option>
           </select>
           <div class="modal-footer-bar">
             <button type="button" class="btn btn-ghost" data-close-modal="1">취소</button>
@@ -268,7 +268,7 @@
         <div>
           <span class="section-eyebrow">인사 명부</span>
           <h1 class="page-title">교육 대상자 명부 관리</h1>
-          <p class="page-desc">전체 직원 명부 조회 및 엑셀 일괄 동기화</p>
+          <p class="page-desc">직원 명부 조회 · 엑셀 동기화</p>
         </div>
         <div class="head-actions">
           <button id="btn-dl-roster-template" class="btn btn-outline">📥 명단양식 다운로드 (6컬럼+예시 3행)</button>
@@ -514,7 +514,7 @@
         <div>
           <span class="section-eyebrow">권한 관리</span>
           <h1 class="page-title">조직별 담당자 지정</h1>
-          <p class="page-desc">기관·실국·부서별 AI 교육 담당자 권한 설정</p>
+          <p class="page-desc">기관 · 실국 · 부서별 담당자 권한</p>
         </div>
       </div>
 
@@ -693,7 +693,7 @@
         <div>
           <span class="section-eyebrow">성과 분석</span>
           <h1 class="page-title">교육 성과 분석 및 보고</h1>
-          <p class="page-desc">기관별 운영 실적 및 사전·사후 역량 상승 분석</p>
+          <p class="page-desc">기관별 실적 · 역량 상승 분석</p>
         </div>
         <div class="head-actions">
           <button id="btn-dl-perf-excel" class="btn btn-outline">📥 전사 성과 분석 엑셀 다운로드</button>
@@ -774,7 +774,7 @@
 
     container.querySelector('#btn-dl-perf-excel')?.addEventListener('click', () => {
       const rows = [
-        ['[시연용 샘플 데이터] 산업통상부 AI 360 소속기관별 교육·역량 성과 총괄표'],
+        [`[시연용 샘플 데이터] ${window.AI360Config.ORG_NAME} AI 360 소속기관별 교육·역량 성과 총괄표`],
         ['소속기관명', '정원(명)', '신청건수', '수료건수', '수료율(%)', '누적이수시간(h)', '필수교육이수율(%)', '하반기진단응답률(%)', '평균역량점수', '평균등급'],
         ...orgPerfRows.map(({ org, st }) => [
           org, st.headcount, st.totalEnrollments, st.totalCompletions, st.completionRate,
@@ -803,7 +803,7 @@
         <h1 class="doc-main-title">2026년도 「AI 360」 교육 운영 실적 및 직원 역량 성장 보고 (요약)</h1>
         <div class="doc-sub-meta">
           <span>보고 기준일: 2026. 11. 01.</span>
-          <span>대상: 산업통상부 본부 및 6개 소속기관 (${wholeStats.headcount.toLocaleString()}명)</span>
+          <span>대상: ${window.AI360Config.ORG_NAME} 본부 및 6개 소속기관 (${wholeStats.headcount.toLocaleString()}명)</span>
         </div>
 
         <div class="doc-section">

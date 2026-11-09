@@ -104,7 +104,7 @@
    * 공통 프롬프트 가드레일
    * ========================================================================= */
   const GUARD = [
-    '당신은 산업통상부 교육 운영을 돕는 공공기관 AI 비서입니다.',
+    `당신은 ${window.AI360Config.ORG_NAME} 교육 운영을 돕는 공공기관 AI 비서입니다.`,
     '반드시 아래 [근거 데이터]에 있는 사실과 수치만 사용하고, 데이터에 없는 수치·기관명·인명은 만들지 마십시오.',
     '근거가 부족한 내용은 "(데이터 부족)"이라고 표기하십시오.',
     '공문서 개조식 한국어로 간결하게 작성하고, 제목 줄은 ■, 항목은 ○, 세부는 - 로 시작하십시오.',
@@ -364,16 +364,16 @@
         '첫 줄은 "제목: ..." 형식, 이후 본문(인사, 교육 개요 표 형식 나열, 요청사항, 회신 기한, 담당자 서명 자리). 강사료는 "기관 강사수당 기준 등급"으로만 표기.',
       builtin(ctx) {
         return [
-          `제목: [산업통상부] 「${ctx.courseTitle}」 강의 요청드립니다`,
+          `제목: [${window.AI360Config.ORG_NAME}] 「${ctx.courseTitle}」 강의 요청드립니다`,
           '',
           `${ctx.instructorName} ${ctx.instructorTitle}님께,`,
           '',
-          `안녕하십니까. 산업통상부 ${ctx.deptName}입니다.`,
+          `안녕하십니까. ${window.AI360Config.ORG_NAME} ${ctx.deptName}입니다.`,
           `${ctx.instructorTitle}님의 「${ctx.topic}」 분야 전문성과 ${ctx.reasonShort} 등을 고려하여, 아래와 같이 강의를 정중히 요청드립니다.`,
           '',
           '○ 교육명: ' + ctx.courseTitle,
           '○ 희망 일시: ' + (ctx.proposedDate || '협의 후 확정') + ' (3시간 내외)',
-          '○ 대상: ' + (ctx.target || '산업통상부 및 소속기관 직원'),
+          '○ 대상: ' + (ctx.target || `${window.AI360Config.ORG_NAME} 및 소속기관 직원`),
           '○ 장소: ' + (ctx.place || '정부세종청사 (온라인 병행 가능)'),
           '○ 강의 구성(안): 이론 30% · 실습 70%, 공공 업무 사례 중심',
           '○ 강사료: 기관 강사수당 기준 ' + ctx.feeGrade + '등급 적용',
@@ -381,7 +381,7 @@
           '가능 여부와 가능한 일정을 ' + ctx.replyBy + '까지 회신해 주시면 세부 사항을 협의드리겠습니다.',
           '',
           '감사합니다.',
-          `산업통상부 ${ctx.deptName} 교육 담당자 드림`
+          `${window.AI360Config.ORG_NAME} ${ctx.deptName} 교육 담당자 드림`
         ].join('\n');
       }
     }
@@ -392,7 +392,7 @@
     label: '섭외 요청 문자 AI 초안',
     instruction: '외부 강사에게 보낼 강의 섭외 요청 휴대전화 문자를 작성하십시오. 200자 이내, 인사·교육명·희망 일시·회신 요청·발신 부서 포함, 이모지 금지.',
     builtin(ctx) {
-      return `[산업통상부] ${ctx.instructorName} ${ctx.instructorTitle}님, 안녕하십니까. ${ctx.deptName}입니다. 「${ctx.courseTitle}」(${ctx.proposedDate || '일정 협의'}) 강의를 요청드리고자 연락드립니다. 자세한 내용은 메일로 보내드렸으며, 가능 여부를 ${ctx.replyBy} 회신 부탁드립니다. 감사합니다. (문의 ${ctx.contact})`;
+      return `[${window.AI360Config.ORG_NAME}] ${ctx.instructorName} ${ctx.instructorTitle}님, 안녕하십니까. ${ctx.deptName}입니다. 「${ctx.courseTitle}」(${ctx.proposedDate || '일정 협의'}) 강의를 요청드리고자 연락드립니다. 자세한 내용은 메일로 보내드렸으며, 가능 여부를 ${ctx.replyBy} 회신 부탁드립니다. 감사합니다. (문의 ${ctx.contact})`;
     }
   };
 
@@ -404,11 +404,11 @@
       '반드시 포함: ① 확정 감사 인사 ② 교육 개요(교육명·일시·장소) ③ 교과과정(강의안·실습자료) 제출 요청과 기한 ④ 교육 당일 안내(도착 시각, 청사 출입 시 신분증 지참, 출입 등록 절차, 주차·찾아오는 길) ⑤ 강사수당 지급 서류(신분증 사본·통장 사본 등) 안내 ⑥ 담당 부서·연락처. 개조식 ○ 사용.',
     builtin(ctx) {
       return [
-        `제목: [산업통상부] 「${ctx.courseTitle}」 강의 확정 및 준비사항 안내`,
+        `제목: [${window.AI360Config.ORG_NAME}] 「${ctx.courseTitle}」 강의 확정 및 준비사항 안내`,
         '',
         `${ctx.instructorName} ${ctx.instructorTitle}님께,`,
         '',
-        `안녕하십니까. 산업통상부 ${ctx.deptName}입니다.`,
+        `안녕하십니까. ${window.AI360Config.ORG_NAME} ${ctx.deptName}입니다.`,
         '바쁘신 가운데 강의를 수락해 주셔서 깊이 감사드립니다. 아래와 같이 교육이 확정되어 준비사항을 안내드립니다.',
         '',
         '■ 교육 개요',
@@ -431,7 +431,7 @@
         '',
         '궁금하신 사항은 아래 연락처로 문의해 주십시오. 다시 한 번 감사드립니다.',
         '',
-        `산업통상부 ${ctx.deptName} 교육 담당자 드림 (☎ ${ctx.contact})`
+        `${window.AI360Config.ORG_NAME} ${ctx.deptName} 교육 담당자 드림 (☎ ${ctx.contact})`
       ].join('\n');
     }
   };
@@ -441,7 +441,7 @@
     label: '강의 확정 안내 문자 AI 초안',
     instruction: '강의가 확정된 외부 강사에게 보낼 안내 문자를 작성하십시오. 250자 이내, 교육명·일시·장소, 강의안 제출 기한, 도착 시각, 신분증 지참 필수, 문의처 포함. 이모지 금지.',
     builtin(ctx) {
-      return `[산업통상부] ${ctx.instructorName} ${ctx.instructorTitle}님, 「${ctx.courseTitle}」 강의가 확정되었습니다. 일시: ${ctx.date} / 장소: ${ctx.place}. 강의안·실습자료는 ${ctx.syllabusDue}까지 메일로 부탁드립니다. 당일 ${ctx.arrive}까지 도착해 주시고, 청사 출입을 위해 신분증을 꼭 지참해 주십시오. 문의 ${ctx.deptName} ${ctx.contact}`;
+      return `[${window.AI360Config.ORG_NAME}] ${ctx.instructorName} ${ctx.instructorTitle}님, 「${ctx.courseTitle}」 강의가 확정되었습니다. 일시: ${ctx.date} / 장소: ${ctx.place}. 강의안·실습자료는 ${ctx.syllabusDue}까지 메일로 부탁드립니다. 당일 ${ctx.arrive}까지 도착해 주시고, 청사 출입을 위해 신분증을 꼭 지참해 주십시오. 문의 ${ctx.deptName} ${ctx.contact}`;
     }
   };
 

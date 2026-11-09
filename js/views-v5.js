@@ -25,8 +25,8 @@
     { id: 'admin-esaram', no: 7, label: '상시학습', short: '상시학습' }
   ];
   const PERF_FLOW = [
-    { id: 'admin-assessments', no: 1, label: '역량진단 (연 1회)' },
-    { id: 'perf-annual', no: 2, label: '연간 교육현황' },
+    { id: 'perf-annual', no: 1, label: '연간 교육현황' },
+    { id: 'admin-assessments', no: 2, label: '역량진단 (연 1회)' },
     { id: 'admin-ai-report', no: 3, label: 'AI 교육성과 보고비서' }
   ];
   const LIST_FLOW = [
@@ -192,7 +192,6 @@
       <div class="card-header">
         <div>
           <h3>수요조사 응답자 · 참석자 명부</h3>
-          <p class="text-muted">수요조사(신청 QR·포털)에 응한 직원이 참석 예정자로 집계됩니다. 이 명단으로 현장 서명용 참석자 명부를 만듭니다.</p>
         </div>
         <div class="btn-row">
           <button class="btn btn-outline" id="btn-roster-xlsx" ${summary.enrollList.length ? '' : 'disabled'}>📥 참석자 명부 엑셀</button>
@@ -262,7 +261,7 @@
             <span class="btn-row">${scan.dataURL ? `<a class="btn btn-xs btn-outline" href="${scan.dataURL}" download="${esc(scan.name)}">열기</a>` : ''}<button type="button" class="btn btn-xs btn-ghost" id="btn-del-roster-scan">삭제</button></span>
           </div>` : `
           <input type="file" id="rep-roster-input" accept="image/*,application/pdf" class="form-input">
-          <p class="text-muted mt-6">「3. 수요조사」에서 인쇄한 명부에 현장 서명을 받은 뒤 스캔해 올리세요. (2MB 이하 · 결과보고서 증빙으로 보관)</p>`}
+          <p class="text-muted mt-6">서명 명부 스캔본 업로드 (2MB 이하)</p>`}
       </div>
     `;
   }
@@ -299,7 +298,6 @@
       <div class="card-header">
         <div>
           <h3>교재 요청 → 접수 → 공개</h3>
-          <p class="text-muted">공개한 교재는 교육생 「교재 확인」에 바로 표시됩니다.</p>
         </div>
         <div class="btn-row">
           <button class="btn btn-outline" id="btn-mat-request">✉️ 강사에게 교재 요청</button>
@@ -400,7 +398,7 @@
       <div class="page-head"><div>
         <span class="section-eyebrow">교재 · 자료실</span>
         <h1 class="page-title">교재 확인</h1>
-        <p class="page-desc">담당자가 강사에게 받아 최종 등록한 교재를 내려받을 수 있습니다. 신청한 과정이 위에 표시됩니다.</p>
+        <p class="page-desc">공개된 교재 내려받기</p>
       </div></div>
       ${groups.length ? groups.sort((a, b) => (myCourseIds.has(b.id) - myCourseIds.has(a.id)) || b.date.localeCompare(a.date)).map((c) => `
         <div class="card mb-12">
@@ -484,7 +482,7 @@
         <div>
           <span class="section-eyebrow">성과관리 2</span>
           <h1 class="page-title">연간 교육현황</h1>
-          <p class="page-desc">선택한 교육과정의 <strong>시기별 · 프로그램별 개요</strong>와 <strong>이수율 · 참여율</strong>을 한 장으로 정리합니다. 보고용 문서로 바로 출력할 수 있습니다.</p>
+          <p class="page-desc">시기별 · 프로그램별 개요와 이수율을 한 장으로</p>
         </div>
         <div class="head-actions">
           <button class="btn btn-outline" id="btn-annual-xlsx">📥 엑셀</button>
@@ -631,7 +629,7 @@
         <div>
           <span class="section-eyebrow">목록관리 3</span>
           <h1 class="page-title">교육 수료생 목록</h1>
-          <p class="page-desc">교육과정별 수료자를 관리합니다. 인정시간과 e사람 상시학습 반영 여부를 함께 확인합니다.</p>
+          <p class="page-desc">과정별 수료자 · 인정시간 · e사람 반영</p>
         </div>
         <div class="head-actions"><button class="btn btn-outline" id="btn-comp-xlsx">📥 엑셀</button></div>
       </div>
@@ -715,14 +713,17 @@
   }
 
   /* 담당자 업무시간 — 교육 1과정 기준 단계별 표준 소요시간(분, 시연용 추정) */
+  // 단계별 담당자 소요시간(분) — 산업통상부 교육담당자 실무 기준 (현재 수작업 → AI 360 사용)
   const SAVING = [
-    ['admin-instructors', '강사섭외', 720, 60, '후보 탐색·연락·일정 조율·확정 안내', 'AI 추천 · 안내 문구 자동'],
-    ['edu-plan', '교육계획', 600, 40, '계획서 작성·기안·결재', 'AI 계획서 초안 → 등록'],
-    ['edu-demand', '수요조사', 180, 20, '조사 내용 준비·발송·응답 취합', 'QR 신청 · 명부 자동'],
-    ['edu-attend', '출석체크', 120, 10, '명부 작성·출력·서명·엑셀 재입력', 'QR 출석 인증'],
-    ['edu-satisfaction', '만족도', 360, 15, '문항 설계·조사·데이터 정리·분석 보고', 'QR 응답 · AI 의견 요약'],
-    ['edu-report', '결과보고', 720, 40, '실적 집계·사진 정리·보고서 작성', 'AI 결과보고서 초안'],
-    ['admin-esaram', '상시학습', 180, 5, '수료자 개별 안내·입력 확인', 'e사람 자동 반영 · 자동 안내']
+    ['admin-instructors', '강사섭외', 120, 30, '강사 명단·연락처 수집, 전화·메일 접촉, 연락이 안 되면 재접촉', 'AI 강사 추천 · 안내문'],
+    ['edu-plan', '교육계획', 60, 30, '장소 섭외, 강사 커리큘럼 수령, 교육계획(안) 작성, 강사료 등 예산 검토', 'AI 계획서 초안'],
+    ['edu-demand', '수요조사', 300, 20, '공지 발송·재안내, 신청자 현황 취합, 교육 민원 응대(일시·장소·교재·신청 확인, 취소 등), 강사 장소 안내', 'QR 신청 · AI 문의 응답'],
+    ['edu-attend', '출석체크', 40, 10, '신청자 명단을 서명부로 인쇄, 참석자 서명', 'QR 출석'],
+    ['edu-satisfaction', '만족도', 120, 15, '조사표 작성·배부·수거, 입력·분석', 'QR 응답 · AI 요약'],
+    ['edu-report', '결과보고', 180, 30, '사진 정리, 명단 입력, 교재 전파, 보고서 작성, 강사 서류·강사료 집행', 'AI 결과보고서'],
+    ['admin-esaram', '상시학습', 40, 5, '수료자 대상 상시학습 인정 안내 발송', '자동 안내 · e사람 반영'],
+    ['admin-edu-status', '현황관리', 240, 15, '교육·참석자 목록 DB화, 개인·부서별 현황 관리', '실시간 자동 집계'],
+    ['admin-assessments', '역량진단', 360, 60, '역량진단 계획 수립, 조사 안내, 진단, 결과 분석', '온라인 진단 · 자동 분석']
   ];
   function savingHTML() {
     const d = db();
@@ -746,12 +747,12 @@
       <div class="card mb-16 saving-card">
         <div class="saving-top">
           <div class="saving-hero">
-            <span class="section-eyebrow">담당자 업무시간 · 교육 1과정 기준</span>
+            <span class="section-eyebrow">교육 1과정 담당자 업무시간</span>
             <div class="saving-big"><span class="sb-before">${h(before)}시간</span><span class="sb-arrow">→</span><span class="sb-after">${h(after)}시간</span></div>
-            <div class="saving-pct">▼ ${Math.round((1 - after / before) * 100)}% 단축 · 올해 ${yearCourses}과정이면 <strong>약 ${Math.round((before - after) * yearCourses / 60)}시간</strong> 절감</div>
+            <div class="saving-pct">▼ ${Math.round((1 - after / before) * 100)}% 단축</div>
           </div>
           <div class="saving-auto">
-            <div class="sa-title">AI 360이 지금까지 대신 처리한 일 <strong>≈ ${h(autoMin).toLocaleString()}시간</strong></div>
+            <div class="sa-title">AI 360이 대신 처리한 일 <strong>≈ ${h(autoMin).toLocaleString()}시간</strong></div>
             <div class="sa-grid">${auto.map(([l, n, u]) => `<div><small>${l}</small><strong>${Number(n).toLocaleString()}<em>${u}</em></strong></div>`).join('')}</div>
           </div>
         </div>
@@ -764,7 +765,7 @@
               <span class="sv-how">${esc(to)}</span>
             </button>`).join('')}
         </div>
-        <p class="text-muted mt-6">※ 단계별 소요시간은 담당자 업무 기준 시연용 추정치입니다. 회색 = 기존 수작업, 파랑 = AI 360 사용 시</p>
+        <p class="text-muted mt-6">※ 산업통상부 교육담당자 실무 기준 (교육 1과정)</p>
       </div>`;
   }
 
@@ -786,12 +787,12 @@
         <div>
           <span class="section-eyebrow">대시보드 1</span>
           <h1 class="page-title">업무절차 대시보드</h1>
-          <p class="page-desc">교육 1건, 담당자 업무가 얼마나 줄어드는지 · 지금 무엇을 하면 되는지 한눈에</p>
+          <p class="page-desc">줄어든 업무시간과 지금 할 일</p>
         </div>
         <div class="head-actions">
           <button class="btn btn-ai" data-flow-go="admin-assistant">🤖 AI 업무비서에게 시키기</button>
           <button class="btn btn-primary" data-flow-go="admin-instructors">+ 새 교육 시작 (1. 강사섭외)</button>
-          <button class="btn btn-outline" data-flow-go="admin-edu-status">🏛️ 2. 교육현황 대시보드</button>
+          <button class="btn btn-outline" data-flow-go="admin-edu-status">🏛️ 2. 교육관리 대시보드</button>
         </div>
       </div>
       ${savingHTML()}
