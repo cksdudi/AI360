@@ -457,8 +457,10 @@
     const css = [...document.querySelectorAll('link[rel=stylesheet]')].map((l) => `<link rel="stylesheet" href="${l.href}">`).join('');
     const w = window.open('', '_blank');
     if (!w) { showToast('팝업이 차단되어 인쇄 창을 열 수 없습니다.', 'warn'); return; }
-    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>AI 교육 관리 비서 보고서</title>${css}<style>@page{size:A4;margin:14mm}body{background:#fff;padding:0;margin:0}.ana-report{box-shadow:none;border:0;max-width:none}</style></head><body>${html}<script>setTimeout(function(){window.print()},400)<\/script></body></html>`);
+    w.document.open();
+    w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>AI 교육 관리 비서 보고서</title>${css}<style>@page{size:A4;margin:14mm}body{background:#fff;padding:0;margin:0}.ana-report{box-shadow:none;border:0;max-width:none}</style></head><body>${html}</body></html>`);
     w.document.close();
+    setTimeout(() => { try { w.focus(); w.print(); } catch (e) { /* 사용자가 창을 닫은 경우 */ } }, 600);
   }
 
   function anaRender() {
