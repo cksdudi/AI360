@@ -279,8 +279,8 @@
     return {
       html: `<p><strong>2026년 AI 교육 실적</strong></p>
         <div class="asst-kpis"><div><small>운영 과정</small><strong>${ys.length}</strong></div><div><small>신청</small><strong>${enr}</strong></div><div><small>수료</small><strong>${comp}</strong></div><div><small>이수율</small><strong>${enr ? Math.round(comp / enr * 1000) / 10 : 0}%</strong></div><div><small>평균 만족도</small><strong>${satAvg}</strong></div></div>
-        <p class="asst-sub">상시학습 인정 누적 ${Math.round(hours).toLocaleString()}시간 · 기관장 보고용 문서는 AI 교육성과 보고비서에서 바로 만들 수 있습니다.</p>`,
-      actions: [act('성과관리 2. 연간 교육현황', go('perf-annual'), 'btn-primary'), act('3. AI 교육성과 보고비서', go('admin-ai-report'))],
+        <p class="asst-sub">상시학습 인정 누적 ${Math.round(hours).toLocaleString()}시간 · 기관장 보고용 문서는 AI 분석가의 「AI 교육 관리 비서」에서 바로 만들 수 있습니다.</p>`,
+      actions: [act('교육관리 8. 현황보고', go('perf-annual'), 'btn-primary'), act('AI 교육 관리 비서', go('admin-ai-report'))],
       saved: 90, what: '연간 실적 요약'
     };
   }
@@ -610,7 +610,7 @@
   function updateFab() {
     const s = Store.getSession();
     const stuMode = s && (s.role === 'student' || s.viewMode === 'personal');
-    const show = s && ((s.role === 'admin' && s.viewMode !== 'personal' && s.activeMenu !== 'admin-assistant') || stuMode);
+    const show = s && ((s.role === 'admin' && s.viewMode !== 'personal' && s.activeMenu !== 'admin-assistant' && s.activeMenu !== 'admin-dashboard') || stuMode);
     let fab = document.getElementById('asst-fab');
     if (!fab) {
       fab = document.createElement('button');
@@ -635,5 +635,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  window.AI360Assistant = { renderPage, ask: handle, open: () => toggleDrawer(true), stats };
+  window.AI360Assistant = { SUGGEST, mount: () => { toggleDrawer(false); renderAll(); }, recentHTML, renderPage, ask: handle, open: () => toggleDrawer(true), stats };
 })();

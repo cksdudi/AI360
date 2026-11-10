@@ -22,13 +22,11 @@
     { id: 'edu-attend', no: 4, label: '출석체크', short: '출석체크' },
     { id: 'edu-satisfaction', no: 5, label: '만족도', short: '만족도' },
     { id: 'edu-report', no: 6, label: '결과보고', short: '결과보고' },
-    { id: 'admin-esaram', no: 7, label: '상시학습', short: '상시학습' }
+    { id: 'admin-esaram', no: 7, label: '상시학습', short: '상시학습' },
+    { id: 'perf-annual', no: 8, label: '현황보고', short: '현황보고' },
+    { id: 'admin-assessments', no: 9, label: '역량진단', short: '역량진단' }
   ];
-  const PERF_FLOW = [
-    { id: 'perf-annual', no: 1, label: '연간 교육현황' },
-    { id: 'admin-assessments', no: 2, label: '역량진단 (연 1회)' },
-    { id: 'admin-ai-report', no: 3, label: 'AI 교육성과 보고비서' }
-  ];
+  const PERF_FLOW = [];
   const LIST_FLOW = [
     { id: 'admin-roster', no: 1, label: '교육생 목록' },
     { id: 'list-courses', no: 2, label: '교육과정 목록' },
@@ -480,8 +478,8 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">성과관리 2</span>
-          <h1 class="page-title">연간 교육현황</h1>
+          <span class="section-eyebrow">교육관리 8</span>
+          <h1 class="page-title">현황보고</h1>
           <p class="page-desc">시기별 · 프로그램별 개요와 이수율을 한 장으로</p>
         </div>
         <div class="head-actions">
@@ -722,7 +720,7 @@
     ['edu-satisfaction', '만족도', 120, 15, '조사표 작성·배부·수거, 입력·분석', 'QR 응답 · AI 요약'],
     ['edu-report', '결과보고', 180, 30, '사진 정리, 명단 입력, 교재 전파, 보고서 작성, 강사 서류·강사료 집행', 'AI 결과보고서'],
     ['admin-esaram', '상시학습', 40, 5, '수료자 대상 상시학습 인정 안내 발송', '자동 안내 · e사람 반영'],
-    ['admin-edu-status', '현황관리', 240, 15, '교육·참석자 목록 DB화, 개인·부서별 현황 관리', '실시간 자동 집계'],
+    ['perf-annual', '현황보고', 240, 15, '교육·참석자 목록 DB화, 개인·부서별 현황 관리', '실시간 자동 집계'],
     ['admin-assessments', '역량진단', 360, 60, '역량진단 계획 수립, 조사 안내, 진단, 결과 분석', '온라인 진단 · 자동 분석']
   ];
   function savingHTML() {

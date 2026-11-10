@@ -20,7 +20,7 @@
     { id: 'ollama-gemma', label: 'Gemma 3 (Ollama 로컬)', baseUrl: 'http://localhost:11434/v1', model: 'gemma3:4b', needsKey: false, note: '행안부 AI 공통기반 지원 모델. PC에서 `ollama pull gemma3:4b` 후 사용.' },
     { id: 'ollama-exaone', label: 'EXAONE 3.5 (Ollama 로컬)', baseUrl: 'http://localhost:11434/v1', model: 'exaone3.5:7.8b', needsKey: false, note: 'LG AI연구원 한국어 특화 모델. `ollama pull exaone3.5:7.8b`' },
     { id: 'ollama-gptoss', label: 'GPT-OSS (Ollama 로컬)', baseUrl: 'http://localhost:11434/v1', model: 'gpt-oss:20b', needsKey: false, note: '오픈 웨이트 모델. 사양이 높은 PC 권장.' },
-    { id: 'solar', label: 'Solar (Upstage API)', baseUrl: 'https://api.upstage.ai/v1', model: 'solar-pro2', needsKey: true, note: 'OpenAI 호환 API. API 키 필요.' },
+    { id: 'solar', label: 'Solar Pro 4 (Upstage · 독자 AI 모델)', baseUrl: 'https://api.upstage.ai/v1', model: 'solar-pro4', needsKey: true, note: '국가대표 독자 AI 파운데이션 모델. OpenAI 호환 API, API 키 필요 (console.upstage.ai).' },
     { id: 'hcx', label: 'HyperCLOVA X (CLOVA Studio, OpenAI 호환)', baseUrl: 'https://clovastudio.stream.ntruss.com/v1/openai', model: 'HCX-005', needsKey: true, note: 'API 키 필요. 기관 환경에 맞게 주소·모델명 수정.' },
     { id: 'gov-common', label: '행안부 AI 공통기반 (예정 · 주소 입력)', baseUrl: '', model: '', needsKey: true, note: '공통기반 API 개통 시 주소·모델명·키만 입력하면 즉시 전환됩니다.' },
     { id: 'custom', label: '직접 입력 (OpenAI 호환 엔드포인트)', baseUrl: '', model: '', needsKey: false, note: 'vLLM · LM Studio · 사내 게이트웨이 등' }

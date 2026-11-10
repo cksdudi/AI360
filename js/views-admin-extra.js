@@ -82,8 +82,8 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">역량 진단</span>
-          <h1 class="page-title">AI 역량 진단 회차 관리</h1>
+          <span class="section-eyebrow">교육관리 9</span>
+          <h1 class="page-title">역량진단</h1>
           <p class="page-desc">진단 회차 운영 및 기관별 응답·역량 변화 분석</p>
         </div>
         <div class="head-actions">

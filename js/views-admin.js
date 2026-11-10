@@ -99,16 +99,17 @@
         break;
       case 'admin-instructors':
       case 'edu-plan':
-      case 'admin-ai-report':
       case 'admin-esaram':
       case 'admin-ai-settings':
         window.AI360AIViews.renderAdminAIMenu(menuId, container);
         break;
       case 'admin-assistant':
-        window.AI360Assistant.renderPage(container);
-        break;
       case 'admin-dashboard':
-        window.AI360V5.renderFlowDashboard(container);
+        window.AI360Ace.renderAce(container, menuId === 'admin-assistant');
+        break;
+      case 'admin-ai-report':
+        renderAdminDashboard(container);
+        setTimeout(() => container.querySelector('#ana-mount')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
         break;
       case 'admin-comp-status':
         window.AI360Dash.renderCompetencyDashboard(container);
@@ -169,9 +170,9 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">대시보드 2</span>
-          <h1 class="page-title">교육관리 대시보드</h1>
-          <p class="page-desc">신청 → 출석 → 수료 → 만족도 실시간 집계 <span class="badge-subtle">${esc(selLabel)}</span></p>
+          <span class="section-eyebrow">업무비서 2 · AI</span>
+          <h1 class="page-title">AI 분석가</h1>
+          <p class="page-desc">신청 → 출석 → 수료 → 만족도를 실시간 집계하고, 묻는 대로 분석 · 보고서까지 <span class="badge-subtle">${esc(selLabel)}</span></p>
         </div>
         <div class="head-actions">
           <button id="btn-dash-new-course" class="btn btn-primary">+ 신규 집합교육 등록</button>
@@ -224,37 +225,10 @@
         </div>
       </div>
 
-      <!-- 교육 수료 — 조직 계층별 한눈에 -->
-      <div class="card mb-16">
-        <div class="card-header">
-          <div><h3>교육 수료 — 조직 계층별</h3><small class="text-muted">전체 기관 ${whole.completed.toLocaleString()}명 (연인원) · 점 위에 올리면 상세</small></div>
-          <div class="drill-crumbs-inline">
-            ${Object.entries(EM).map(([k, v]) => `<button class="crumb-btn ${k === em ? 'active' : ''}" data-edu-metric="${k}">${v.label}</button>`).join('')}
-            <button class="btn btn-xs btn-accent" data-edu-xlsx>📥 엑셀 원시데이터</button>
-          </div>
-        </div>
-        ${D.hierarchyHTML(U, calc, em, EM[em])}
-      </div>
-
-      <div class="card mb-16">
-        <div class="card-header">
-          <div><h3>직급별 비교 — 수료 인원 · 수료율</h3><small class="text-muted">막대 = 수료 인원(직급별 색) · 선 = 수료율</small></div>
-        </div>
-        ${D.rankEduHTML(U, calc)}
-      </div>
-
-      <div class="card mb-16">
-        <div class="card-header">
-          <h3>월별 수료 인원 및 만족도 추이</h3>
-          <span class="badge-subtle">2026년 3월 ~ 12월</span>
-        </div>
-        <div class="chart-box">
-          ${Charts.renderMonthlyTrendSVG(monthlyItems)}
-        </div>
-      </div>
+      <div class="card mb-16 ana-card" id="ana-mount"></div>
 
       <!-- 10대 주제별 교육 운영 현황 -->
-      <div class="card">
+      <div class="card mb-16">
         <div class="card-header">
           <h3>주제별 과정 운영 현황</h3>
           <button class="btn btn-xs btn-outline" data-admin-go="admin-courses">집합교육 관리</button>
@@ -295,6 +269,36 @@
           </table>
         </div>
       </div>
+
+      <!-- 교육 수료현황(by소속) -->
+      <div class="card mb-16">
+        <div class="card-header">
+          <div><h3>교육 수료현황(by소속)</h3><small class="text-muted">전체 기관 ${whole.completed.toLocaleString()}명 (연인원) · 점 위에 올리면 상세</small></div>
+          <div class="drill-crumbs-inline">
+            ${Object.entries(EM).map(([k, v]) => `<button class="crumb-btn ${k === em ? 'active' : ''}" data-edu-metric="${k}">${v.label}</button>`).join('')}
+            <button class="btn btn-xs btn-accent" data-edu-xlsx>📥 엑셀 원시데이터</button>
+          </div>
+        </div>
+        ${D.hierarchyHTML(U, calc, em, EM[em])}
+      </div>
+
+      <div class="card mb-16">
+        <div class="card-header">
+          <div><h3>교육 수료현황(by직급)</h3><small class="text-muted">직급 탭을 고르면 소속기관 · 실·국 · 부서별 수료 인원(막대)과 수료율(선)</small></div>
+        </div>
+        ${D.rankGroupHTML(U, calc)}
+      </div>
+
+      <div class="card mb-16">
+        <div class="card-header">
+          <h3>월별 수료 인원 및 만족도 추이</h3>
+          <span class="badge-subtle">2026년 3월 ~ 12월</span>
+        </div>
+        <div class="chart-box">
+          ${Charts.renderMonthlyTrendSVG(monthlyItems)}
+        </div>
+      </div>
+
     `;
 
     // 과정 선택 (▾)
@@ -318,7 +322,9 @@
     });
     container.querySelectorAll('[data-edu-metric]').forEach((b) => b.addEventListener('click', () => { eduMetric = b.dataset.eduMetric; renderAdminDashboard(container); }));
     container.querySelector('[data-edu-xlsx]')?.addEventListener('click', () => D.exportEdu(cIds));
+    container.querySelectorAll('[data-rg-xlsx]').forEach((b) => b.addEventListener('click', () => D.exportRankGroup(cIds, b.dataset.rgXlsx)));
     D.bindTabs(container);
+    if (window.AI360Ace) window.AI360Ace.mountAnalyst(container.querySelector('#ana-mount'), { courseIds: cIds, label: selLabel });
 
     container.querySelector('#btn-dash-new-course')?.addEventListener('click', () => {
       openCourseRegisterModal();

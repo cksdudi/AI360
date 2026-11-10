@@ -32,11 +32,10 @@
       { id: 'mgr-reminders', icon: '📣', label: '미이수 · 미응답 독려' }
     ],
     admin: [
-      { section: '대시보드' },
-      { id: 'admin-dashboard', icon: '🧭', label: '1. 업무절차 대시보드' },
-      { id: 'admin-edu-status', icon: '🏛️', label: '2. 교육관리 대시보드' },
-      { id: 'admin-comp-status', icon: '📈', label: '3. 역량진단 대시보드' },
-      { id: 'admin-assistant', icon: '🤖', label: '4. AI 업무비서' },
+      { section: '업무비서' },
+      { id: 'admin-dashboard', icon: '🦾', label: '1. AI 업무 에이스' },
+      { id: 'admin-edu-status', icon: '🔎', label: '2. AI 분석가' },
+      { id: 'admin-comp-status', icon: '🧑‍🏫', label: '3. AI 역량 코치' },
       { section: '교육관리' },
       { id: 'admin-instructors', icon: '🎤', label: '1. 강사섭외' },
       { id: 'edu-plan', icon: '🗒️', label: '2. 교육계획' },
@@ -45,10 +44,8 @@
       { id: 'edu-satisfaction', icon: '💬', label: '5. 만족도' },
       { id: 'edu-report', icon: '📄', label: '6. 결과보고' },
       { id: 'admin-esaram', icon: '🔗', label: '7. 상시학습' },
-      { section: '성과관리' },
-      { id: 'perf-annual', icon: '📊', label: '1. 연간 교육현황' },
-      { id: 'admin-assessments', icon: '🧭', label: '2. 역량진단 (연 1회)' },
-      { id: 'admin-ai-report', icon: '🤖', label: '3. AI 교육성과 보고비서' },
+      { id: 'perf-annual', icon: '📊', label: '8. 현황보고' },
+      { id: 'admin-assessments', icon: '🧭', label: '9. 역량진단' },
       { section: '목록관리' },
       { id: 'admin-roster', icon: '🗂️', label: '1. 교육생 목록' },
       { id: 'list-courses', icon: '📋', label: '2. 교육과정 목록' },
@@ -155,10 +152,6 @@
     }
 
     switcherMount.innerHTML = `
-      <!-- 특장점 소개 버튼 (헤더 퀵링크) -->
-      <button id="hdr-btn-intro" class="btn btn-sm btn-ghost text-white" title="플랫폼 5대 특장점 안내">
-        ✨ <span class="hdr-btn-text">플랫폼 소개</span>
-      </button>
 
       <!-- 시연용 샘플 데이터 상시 배지 -->
       <div class="sample-global-badge" title="모든 수치는 고정 시드 기반 가상 샘플 데이터입니다.">
@@ -277,6 +270,8 @@
         ` : ''}
       </div>
 
+      <button type="button" id="side-btn-intro" class="side-intro-btn ${session.activeMenu === 'platform-intro' ? 'active' : ''}">✨ 플랫폼 소개</button>
+
       <div class="sidebar-menu-label">
         ${isPersonalOnMgr ? '개인 학습 메뉴 (나의 화면)' : session.role === 'student' ? '교육생 메뉴' : session.role === 'admin' ? '총괄 관리자 전체 메뉴' : '조직 담당자 메뉴'}
       </div>
@@ -361,9 +356,9 @@
       ];
     } else if (session.role === 'admin') {
       tabs = [
-        { id: 'admin-dashboard', icon: '🧭', label: '대시보드' },
+        { id: 'admin-dashboard', icon: '🦾', label: '에이스' },
+        { id: 'admin-edu-status', icon: '🔎', label: '분석가' },
         { id: 'admin-instructors', icon: '🎤', label: '교육관리' },
-        { id: 'perf-annual', icon: '📊', label: '성과관리' },
         { id: 'list-courses', icon: '📋', label: '목록관리' },
         { id: 'menu-more', icon: '☰', label: '전체' }
       ];
@@ -453,7 +448,7 @@
             </div>
             <div class="ix-hero-actions">
               <button id="btn-intro-open-guide" class="btn btn-primary">🎯 시연 가이드</button>
-              <button id="btn-intro-go-dash" class="btn ix-btn-ghost">업무절차 대시보드 →</button>
+              <button id="btn-intro-go-dash" class="btn ix-btn-ghost">AI 업무 에이스 →</button>
             </div>
           </div>
           <div class="intro-hero-ring">${Loop.ringSVG()}</div>
@@ -473,7 +468,7 @@
               <span class="section-eyebrow">교육 1과정 · 담당자 실무 기준</span>
               <h2 class="intro-h2">업무시간 ${h(before)}시간 → ${h(after)}시간</h2>
             </div>
-            <button class="btn btn-ai" data-intro-nav="admin-dashboard">업무절차 대시보드 →</button>
+            <button class="btn btn-ai" data-intro-nav="admin-dashboard">AI 업무 에이스 →</button>
           </div>
           <div class="intro-steps">
             ${SV.map(([id, lb, b, a], i) => `
@@ -1405,7 +1400,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 실증] 
         <div class="guide-step-card" style="border-color:#a7f3d0;background:#ecfdf5">
           <div class="gs-num">START</div>
           <div class="gs-body">
-            <h4>업무절차 대시보드 · AI 업무비서</h4>
+            <h4>AI 업무 에이스 · 업무비서</h4>
             <p>${window.AI360Loop.savingSummary().beforeH}h → ${window.AI360Loop.savingSummary().afterH}h · 말로 시키는 업무</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="start">업무 절감 →</button>

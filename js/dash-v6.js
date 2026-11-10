@@ -275,6 +275,74 @@
       ${tabsHTML('r', [`직급별 <small>${RANKS.length}</small>`, `직급별 소속기관 <small>${U.orgs.length}</small>`, `직급별 실·국 <small>${U.bureaus.length}</small>`, `직급별 부서 <small>${U.depts.length}</small>`], [p0, byUnit(U.orgs, false), byUnit(U.bureaus, true), byUnit(U.depts, true)])}`;
   }
 
+  /* 교육 수료현황(by직급) — 직급 그룹 탭 › 소속기관 · 실·국 · 부서 */
+  const RANK_GROUPS = [
+    { key: 'exec', label: '간부(팀장 이상)', short: '간부', color: '#1d4ed8', test: (r) => /과장|팀장|국장|실장|관$|부이사관|고위/.test(r) && !/서기관|사무관|주무관/.test(r) },
+    { key: 'sg', label: '서기관', short: '서기관', color: '#7c3aed', test: (r) => r === '서기관' },
+    { key: 'sm', label: '사무관', short: '사무관', color: '#0d9488', test: (r) => r === '사무관' },
+    { key: 'jm', label: '주무관', short: '주무관', color: '#f59e0b', test: (r) => r === '주무관' }
+  ];
+  function rankGroupOf(rank) { const g = RANK_GROUPS.find((x) => x.test(rank || '')); return g ? g.key : 'etc'; }
+  const GROUPS_ALL = RANK_GROUPS.concat([{ key: 'etc', label: '기타', short: '기타', color: '#64748b' }]);
+
+  function rankGroupHTML(U, calc) {
+    const panels = GROUPS_ALL.map((g, gi) => {
+      const inG = (e) => rankGroupOf(e.rank) === g.key;
+      const emps = U.all.filter(inG);
+      if (!emps.length) return `<div class="rg-empty">해당 직급 인원이 없습니다. <small>(직급 데이터: 과장 · 서기관 · 사무관 · 주무관 — 별정 · 임기제 등은 여기에 집계)</small></div>`;
+      const st = calc(emps);
+      const chart = (list, groups) => {
+        const rows = list.map((u) => { const es = u.emps.filter(inG); return es.length ? calc(es) : null; });
+        const idx = rows.map((r, i) => (r ? i : -1)).filter((i) => i >= 0);
+        return comboChartSVG(idx.map((i) => ({ label: list[i].label, group: list[i].group, title: list[i].path })),
+          [{ name: g.short + ' 수료', color: g.color, values: idx.map((i) => rows[i].completed), rates: idx.map((i) => rows[i].rate) }],
+          { name: '수료율', color: '#0d9488', values: idx.map((i) => rows[i].rate) }, { groups, aria: `${g.label} 수료 인원과 수료율` });
+      };
+      return `<div class="rg-sum">
+          <span class="rg-badge" style="background:${g.color}">${esc(g.label)}</span>
+          <span>인원 <strong>${st.headcount.toLocaleString()}</strong>명</span>
+          <span>신청 <strong>${st.enrolled.toLocaleString()}</strong>건</span>
+          <span>수료 <strong>${st.completed.toLocaleString()}</strong>명</span>
+          <span>수료 실인원 <strong>${st.people.toLocaleString()}</strong>명</span>
+          <span>수료율 <strong>${st.rate == null ? '-' : st.rate + '%'}</strong></span>
+          <button type="button" class="btn btn-xs btn-accent" data-rg-xlsx="${g.key}">📥 ${esc(g.short)} 엑셀 원시데이터</button>
+        </div>
+        ${tabsHTML('rg' + gi, ['소속기관별', '실·국별', '부서별'], [chart(U.orgs, false), chart(U.bureaus, true), chart(U.depts, true)])}
+        <small class="text-muted">막대 = ${esc(g.short)} 수료 인원 · 선 = ${esc(g.short)} 수료율 · 해당 직급 인원이 없는 단위는 제외</small>`;
+    });
+    const heads = GROUPS_ALL.map((g) => { const n = U.all.filter((e) => rankGroupOf(e.rank) === g.key).length; return `<i class="rg-dot" style="background:${g.color}"></i>${esc(g.label)} <small>${n}</small>`; });
+    return `<div class="rg-wrap">${tabsHTML('rg', heads, panels)}</div>`;
+  }
+
+  function exportRankGroup(courseIds, key) {
+    const db = Store.getDB();
+    const U = units(); const calc = eduCalc(courseIds);
+    const g = GROUPS_ALL.find((x) => x.key === key) || GROUPS_ALL[0];
+    const inG = (e) => rankGroupOf(e.rank) === g.key;
+    const head = ['인원', '신청(연인원)', '수료(연인원)', '수료 실인원', '수료율(%)'];
+    const pick = (s) => [s.headcount, s.enrolled, s.completed, s.people, s.rate];
+    const f = (list) => list.map((u) => ({ u, es: u.emps.filter(inG) })).filter((x) => x.es.length);
+    const comp = {}; const enr = {}; const hrs = {};
+    db.completions.forEach((c) => { if (courseIds.has(c.courseId)) { comp[c.employeeId] = (comp[c.employeeId] || 0) + 1; hrs[c.employeeId] = (hrs[c.employeeId] || 0) + Number(c.hours || 0); } });
+    db.enrollments.forEach((e) => { if (e.status === 'active' && courseIds.has(e.courseId)) enr[e.employeeId] = (enr[e.employeeId] || 0) + 1; });
+    const people = [['소속기관', '실·국', '부서', '직급', '성명', '신청 과정 수', '수료 과정 수', '이수시간', '수료 여부']];
+    U.all.filter(inG).forEach((e) => people.push([e.org, e.bureau, e.dept, e.rank, e.name, enr[e.id] || 0, comp[e.id] || 0, hrs[e.id] || 0, comp[e.id] ? '수료' : (enr[e.id] ? '미수료' : '미신청')]));
+    const emp = {}; db.employees.forEach((e) => { emp[e.id] = e; });
+    const crs = {}; db.courses.forEach((c) => { crs[c.id] = c; });
+    const raw = [['과정코드', '과정명', '교육일', '주제', '소속기관', '실·국', '부서', '직급', '성명', '이수시간', '수료일시', '수료방법']];
+    db.completions.filter((c) => courseIds.has(c.courseId) && emp[c.employeeId] && inG(emp[c.employeeId])).forEach((c) => {
+      const e = emp[c.employeeId]; const k = crs[c.courseId] || {};
+      raw.push([k.code || k.id || c.courseId, k.title || '', k.date || '', k.topic || '', e.org, e.bureau, e.dept, e.rank, e.name, Number(c.hours || 0), c.completedAt || '', c.method || '']);
+    });
+    exportSheets(`AI360_교육수료현황_${g.short}_${today()}.xlsx`, [
+      { name: '소속기관별', rows: [['소속기관', ...head]].concat(f(U.orgs).map(({ u, es }) => [u.label, ...pick(calc(es))])) },
+      { name: '실국별', rows: [['소속기관', '실·국', ...head]].concat(f(U.bureaus).map(({ u, es }) => [u.group, u.label, ...pick(calc(es))])) },
+      { name: '부서별', rows: [['소속기관', '실·국', '부서', ...head]].concat(f(U.depts).map(({ u, es }) => [u.group, u.sub, u.label, ...pick(calc(es))])) },
+      { name: '대상자별', rows: people },
+      { name: '수료 원시데이터', rows: raw }
+    ]);
+  }
+
   /* ---------------- 엑셀 (여러 시트) ---------------- */
   function exportSheets(filename, sheets) {
     if (window.XLSX && window.XLSX.utils) {
@@ -357,8 +425,8 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">대시보드 3</span>
-          <h1 class="page-title">역량진단 대시보드</h1>
+          <span class="section-eyebrow">업무비서 3 · AI</span>
+          <h1 class="page-title">AI 역량 코치</h1>
           <p class="page-desc">조직 · 직급별 AI 역량을 한눈에</p>
         </div>
         <div class="head-actions">
@@ -424,5 +492,5 @@
     container.querySelectorAll('[data-comp-metric]').forEach((b) => b.addEventListener('click', () => { compMetric = b.dataset.compMetric; renderCompetencyDashboard(container); }));
   }
 
-  window.AI360Dash = { units, eduCalc, compCalc, lineChartSVG, comboChartSVG, hierarchyHTML, rankHTML, rankEduHTML, bindTabs, exportEdu, exportComp, exportSheets, renderCompetencyDashboard };
+  window.AI360Dash = { RANK_GROUPS: GROUPS_ALL, rankGroupOf, rankGroupHTML, exportRankGroup, units, eduCalc, compCalc, lineChartSVG, comboChartSVG, hierarchyHTML, rankHTML, rankEduHTML, bindTabs, exportEdu, exportComp, exportSheets, renderCompetencyDashboard };
 })();
