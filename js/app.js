@@ -422,10 +422,12 @@
       </div>`;
     const Loop = window.AI360Loop;
     const PS = [
-      ['업무단계가 많아 누락 · 지연', '업무절차를 한눈에! 업무절차 자동화 · 할 일 안내', `업무시간 ▼${pct}%`, 'admin-dashboard'],
-      ['교육 문의(민원) 응대 부담', 'AI 교육 도우미 즉시 응답', '문의 즉시 응답', 'admin-assistant'],
-      ['교육 이력 관리 분산', '이력 자동 누적 · 실시간 현황', '스마트 교육관리', 'admin-edu-status']
+      ['🦾', '1. AI 업무 에이스', '업무단계가 많아 누락 · 지연<br>교육 문의(민원) 응대 부담', '9단계 업무 → 한눈에 360도 전방위 모니터링<br>강사섭외~결과 AI가 처리 / QR로 수요 · 출첵 · 만족도조사', `업무시간 ▼${pct}%`, 'admin-dashboard'],
+      ['🔎', '2. AI 분석가', '교육 이력 관리 분산<br>현황 보고 부담', '실시간 교육 수료현황 비교 분석 및 이력관리<br>묻는 대로 원하는 분석 보고서 자동 작성', '스마트 교육관리', 'admin-edu-status'],
+      ['🧑‍🏫', '3. AI 역량 코치', '직원 AI 역량 파악 곤란<br>맞춤 교육 부재', '역량진단 → 조직 · 직급별 분석<br>개인별 맞춤 학습경로 코칭', 'AI 역량 제고', 'admin-comp-status']
     ];
+    const DBS = [['🗂️', '교육생 DB', '인사 명부 · 소속 · 직급', 'admin-roster'], ['📋', '교육과정 · 교재 DB', '과정 · 강사 · 교재', 'list-courses'], ['🎓', '수료생 DB', '출석 · 수료 · 이수시간', 'list-completions'], ['🔁', '업무처리 단계 DB', '9단계마다 쌓이는 신청 · 응답 · 보고', 'admin-dashboard']];
+    const MODELS = ['Solar Pro 4', 'EXAONE', 'HyperCLOVA X', 'Gemma', '내장 엔진'];
     const DIFF = [
       ['🧭', '업무 내비게이션', 'AI가 단계마다 「지금 할 일」을 먼저 안내', 'admin-dashboard'],
       ['💬', '말로 시키는 업무비서', '"강사 추천해줘" 한마디로 조회 · 초안 · 실행', 'admin-assistant'],
@@ -440,25 +442,43 @@
         <div class="intro-hero intro-hero-360">
           <div class="intro-hero-main">
             <h1 class="intro-hero-title">교육 업무 ${SV.length}단계,<br><span>AI 360</span>이 한 바퀴에</h1>
-            <p class="intro-hero-desc">반복 업무는 자동화, 문서와 문의는 AI가 처리합니다.</p>
+            <p class="intro-hero-desc">DB와 AI 모델 위에서, 세 AI 비서가 교육 업무를 처리합니다.</p>
+            <div class="ix-stat-row">
             <div class="intro-hero-stats">
-              <div class="intro-stat-item"><div class="intro-stat-num">▼${pct}%</div><div class="intro-stat-lbl">업무시간 단축 (${h(before)}h → ${h(after)}h)</div></div>
-              <div class="intro-stat-item"><div class="intro-stat-num">즉시 응답</div><div class="intro-stat-lbl">교육 문의 AI 자동 응답</div></div>
-              <div class="intro-stat-item"><div class="intro-stat-num">스마트 교육관리</div><div class="intro-stat-lbl">이력 자동 누적 · 종이 명부 0장</div></div>
+              <div class="intro-stat-item s1"><div class="intro-stat-num">업무시간 단축 <span class="is-pct">▼${pct}%</span></div><div class="intro-stat-lbl">교육 1과정 ${h(before)}h → ${h(after)}h</div><span class="is-svc">🦾 AI 업무 에이스</span></div>
+              <div class="intro-stat-item s2"><div class="intro-stat-num">스마트 교육관리</div><div class="intro-stat-lbl">수료현황 분석 · 묻는 대로 보고서</div><span class="is-svc">🔎 AI 분석가</span></div>
+              <div class="intro-stat-item s3"><div class="intro-stat-num">AI 역량 제고</div><div class="intro-stat-lbl">역량진단 → 맞춤 학습경로</div><span class="is-svc">🧑‍🏫 AI 역량 코치</span></div>
             </div>
-            <div class="ix-hero-actions">
-              <button id="btn-intro-open-guide" class="btn btn-primary">🎯 시연 가이드</button>
-              <button id="btn-intro-go-dash" class="btn ix-btn-ghost">AI 업무 에이스 →</button>
+            <button id="btn-intro-open-guide" class="btn btn-primary ix-guide-btn">🎯<span>시연 가이드</span></button>
             </div>
           </div>
           <div class="intro-hero-ring">${Loop.ringSVG()}</div>
         </div>
 
         <div class="card p-20 mb-16">
-          <span class="section-eyebrow">문제 → 해결 → 기대효과</span>
+          <span class="section-eyebrow">문제 → 해결 → 기대효과 · 업무비서 3종</span>
           <h2 class="intro-h2">현장의 불편, 담당 공무원이 AI로 직접 해결</h2>
-          <div class="ix-ps">
-            ${PS.map(([p, s, e, nav]) => `<button class="ix-ps-item" data-intro-nav="${nav}"><span class="ix-prob">${p}</span><span class="ix-arrow">↓</span><span class="ix-sol">${s}</span><span class="ix-arrow">↓</span><span class="ix-eff">${e}</span></button>`).join('')}
+          <div class="ixm">
+            <div class="ixm-lab prob">문제</div>${PS.map((x) => `<div class="ixm-cell ix-prob">${x[2]}</div>`).join('')}
+            <div class="ixm-gap"></div>${PS.map(() => '<div class="ixm-arw">↓</div>').join('')}
+            <div class="ixm-lab sol">해결</div>${PS.map((x) => `<div class="ixm-cell ix-sol">${x[3]}</div>`).join('')}
+            <div class="ixm-gap"></div>${PS.map(() => '<div class="ixm-arw">↓</div>').join('')}
+            <div class="ixm-lab eff">기대효과</div>${PS.map((x) => `<div class="ixm-cell ix-eff">${x[4]}</div>`).join('')}
+            <div class="ixm-gap"></div>${PS.map(() => '<div class="ixm-arw up">▲</div>').join('')}
+            <div class="ixm-lab svc">AI 업무비서</div>${PS.map(([ic, svc, , , , nav], i) => `<button class="ixm-svc svc-${i + 1}" data-intro-nav="${nav}"><i>${ic}</i><strong>${svc}</strong><span>→</span></button>`).join('')}
+            <div class="ixm-gap"></div>${PS.map(() => '<div class="ixm-arw up">▲</div>').join('')}
+            <div class="ixm-lab base">기반</div>
+            <div class="ixm-base">
+              <div class="ixm-db">
+                <div class="ixm-db-head"><span class="ixm-cyl"></span><strong>DB</strong><small>업무가 돌아갈수록 쌓이는 하나의 데이터</small></div>
+                <div class="ixm-db-grid">${DBS.map(([ic, t, d, nav]) => `<button class="ixm-db-box" data-intro-nav="${nav}"><i>${ic}</i><strong>${t}</strong><small>${d}</small></button>`).join('')}</div>
+              </div>
+              <div class="ixm-plus">＋</div>
+              <button class="ixm-ai" data-intro-nav="admin-ai-settings">
+                <div class="ixm-db-head"><span class="ixm-chip-ico">🧠</span><strong>AI 모델</strong><small>호환 가능 · 주소 · 모델명만 교체</small></div>
+                <div class="ixm-models">${MODELS.map((m, i) => `<span class="${i === 0 ? 'hot' : ''}">${m}${i === 0 ? ' <em>독자 AI</em>' : ''}</span>`).join('')}</div>
+              </button>
+            </div>
           </div>
         </div>
 
