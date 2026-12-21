@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#09192b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AI 360">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="format-detection" content="telephone=no">
+  <title>AI 360 — 산업통상부 AI기반의 역량관리 플랫폼</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/print.css">
+</head>
+<body>
+  <!-- 모바일 사이드바 배경 오버레이 -->
+  <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+  <!-- 상단 글로벌 헤더 (모바일 반응형 햄버거 토글 · 시연 사용자 전환 · 나의화면/관리화면 토글 · 초기화) -->
+  <header class="global-header">
+    <div class="header-inner">
+      <div class="brand-area">
+        <!-- 모바일 햄버거 메뉴 버튼 -->
+        <button id="mobile-menu-btn" class="mobile-nav-toggle" aria-label="모바일 메뉴 열기" title="모바일 메뉴 열기">
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+          <span class="hamburger-bar"></span>
+        </button>
+
+        <!-- 좌측 상단 AI 360 브랜드 클릭 영역 (플랫폼 특장점 소개 페이지로 이동) -->
+        <div id="brand-home-btn" class="brand-clickable" role="button" tabindex="0" title="클릭하여 AI 360 플랫폼 특장점 소개 보기" aria-label="AI 360 특장점 소개 페이지 보기">
+          <div class="brand-emblem" aria-hidden="true">360°</div>
+          <div class="brand-titles">
+            <div class="brand-org-row">
+              <span>산업통상부 · AI기반의 역량관리</span>
+            </div>
+            <div class="brand-main-row">
+              <span class="brand-name">AI 360</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="header-controls-mount" class="header-controls">
+        <!-- js/app.js 에서 동적 렌더링 -->
+      </div>
+
+      <!-- 사용자 · 권한 표시 (헤더 오른쪽 끝) -->
+      <div id="header-user-mount" class="header-user"></div>
+    </div>
+  </header>
+
+  <!-- 상단 메뉴바 (데스크탑). 모바일(920px 이하)에서는 숨기고 햄버거 드로어 메뉴 사용 -->
+  <nav id="app-topnav" class="app-topnav" aria-label="권한별 주 메뉴 (상단)">
+    <!-- js/app.js 에서 동적 렌더링 -->
+  </nav>
+
+  <!-- 메인 앱 셸 -->
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar" aria-label="권한별 주 메뉴">
+      <!-- js/app.js 에서 동적 렌더링 -->
+    </aside>
+
+    <main class="app-main">
+      <div id="app-main-view">
+        <!-- 현재 선택된 권한 및 메뉴 화면 렌더링 -->
+      </div>
+
+      <footer class="app-footer">
+        <div>
+          <strong>AI 360</strong> — AI기반의 역량관리 플랫폼
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- 모바일 하단 네이티브 스타일 탭바 (스마트폰 환경 최적화) -->
+  <nav id="app-bottom-nav" class="app-bottom-nav" aria-label="모바일 주 내비게이션">
+    <!-- js/app.js 에서 동적 렌더링 -->
+  </nav>
+
+  <!-- A4 공문서/보고서/QR게시물 인쇄 전용 루트 -->
+  <div id="a4-print-root"></div>
+
+  <!-- SheetJS & html2pdf (엑셀 입출력 및 공식 PDF 직접 다운로드 엔진)
+       lib/ 폴더에 파일이 있으면 로컬 우선(업무망·폐쇄망), 없으면 CDN으로 자동 대체 -->
+  <script src="lib/xlsx.full.min.js"></script>
+  <script>window.XLSX || document.write('<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>');</script>
+  <script src="lib/html2pdf.bundle.min.js"></script>
+  <script>window.html2pdf || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"><\/script>');</script>
+
+  <!-- 애플리케이션 스크립트 (순서 보장, 별도 빌드/서버 없이 file:// 및 웹서버 모두 즉시 실행 가능) -->
+  <script src="js/config.js"></script>
+  <script src="js/flow-config.js"></script>
+  <script src="js/employees-data.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/seed.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/ext-store.js"></script>
+  <script src="js/ai-engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/views-student.js"></script>
+  <script src="js/views-manager.js"></script>
+  <script src="js/views-admin.js"></script>
+  <script src="js/views-admin-extra.js"></script>
+  <script src="js/views-ai.js"></script>
+  <script src="js/views-v5.js"></script>
+  <script src="js/dash-v6.js"></script>
+  <script src="js/ace-v7.js"></script>
+  <script src="js/loop360.js"></script>
+  <script src="js/knowledge.js"></script>
+  <script src="js/assistant.js"></script>
+  <script src="js/views-flow.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
