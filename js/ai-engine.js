@@ -356,7 +356,7 @@
         L.push(`○ AI 역량 평균 ${fmt1(s.avgCompetencyScore)}점(「${s.avgGradeInfo.grade}」) · 교육 만족도 평균 ${fmt2(ctx.satAvg)}점/5점`);
         L.push(`○ 상시학습 e사람 자동 반영 ${ctx.esaram.transferredCount.toLocaleString()}건 완료, 미전송 ${ctx.esaram.pendingCount.toLocaleString()}건`);
         L.push('■ 주요 성과');
-        if (ctx.growth !== null) L.push(`○ 상·하반기 동일 응답자 역량 점수 ${ctx.growth >= 0 ? '+' : ''}${fmt1(ctx.growth)}점 변화 — 교육 효과 정량 확인`);
+        if (ctx.growth !== null) L.push(`○ 상·하반기 동일 응답자 역량 점수 ${ctx.growth >= 0 ? '+' : ''}${fmt1(ctx.growth)}점 변화 — 교육 효과 여부는 비교집단 분석 필요${ctx.growthIsSample ? ' (가상데이터)' : ''}`);
         L.push(`○ 교육 신청→QR 출석→만족도→결과보고까지 자동화로 과정당 행정 소요 약 ${ctx.savedHoursPerCourse}시간 절감(추정)`);
         if (ctx.topOrg) L.push(`○ 소속기관 중 ${ctx.topOrg.name} 역량 평균 ${fmt1(ctx.topOrg.score)}점으로 최고 — 우수사례 확산 대상`);
         L.push('■ 문제점 및 리스크');

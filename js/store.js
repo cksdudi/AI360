@@ -343,11 +343,17 @@
 
     const avgCompetencyScore = assessedCount > 0 ? Math.round((totalScoreSum / assessedCount) * 10) / 10 : 0;
     const enrollRate = count > 0 ? Math.round((enrolledEmpSet.size / count) * 1000) / 10 : 0;
-    const completionRate = unitEnrollments.length > 0
-      ? Math.round((unitCompletions.length / unitEnrollments.length) * 1000) / 10
-      : 0;
+    // 수료율 · 필수교육 이수율은 「지표 기준」(js/metrics.js) 설정을 따름
+    const M = window.AI360Metrics;
+    const endedOnly = M && M.config().rateBasis === 'ended';
+    const endedIds = new Set(db.courses.filter((c) => ['만족도 조사', '결과보고 완료'].includes(c.status)).map((c) => c.id));
+    const pairKey = (x) => `${x.courseId}|${x.employeeId}`;
+    const rateNum = new Set(unitCompletions.filter((c) => !endedOnly || endedIds.has(c.courseId)).map(pairKey)).size;
+    const rateDen = new Set(unitEnrollments.filter((c) => !endedOnly || endedIds.has(c.courseId)).map(pairKey)).size;
+    const completionRate = rateDen > 0 ? Math.round((rateNum / rateDen) * 1000) / 10 : 0;
+    const reqStat = M ? M.requiredStat(emps, unitCompletions) : { num: reqCompletedEmpSet.size, den: count };
     const empCompletionRate = count > 0 ? Math.round((completedEmpSet.size / count) * 1000) / 10 : 0;
-    const reqCompletionRate = count > 0 ? Math.round((reqCompletedEmpSet.size / count) * 1000) / 10 : 0;
+    const reqCompletionRate = reqStat.den > 0 ? Math.round((reqStat.num / reqStat.den) * 1000) / 10 : 0;
     const diagResponseRate = count > 0 ? Math.round((activeRoundResponses.length / count) * 1000) / 10 : 0;
 
     return {
@@ -361,7 +367,8 @@
       empCompletionRate,
       totalHours: Math.round(totalHours * 10) / 10,
       avgHoursPerEmp: count > 0 ? Math.round((totalHours / count) * 10) / 10 : 0,
-      reqCompletedCount: reqCompletedEmpSet.size,
+      reqCompletedCount: reqStat.num,
+      reqTargetCount: reqStat.den,
       reqCompletionRate,
       activeRound,
       diagRespondedCount: activeRoundResponses.length,
@@ -389,7 +396,9 @@
 
     const totalHours = myCompletions.reduce((acc, c) => acc + Number(c.hours || 0), 0);
     const reqCourseIds = new Set(db.courses.filter((c) => c.required).map((c) => c.id));
-    const hasCompletedRequired = myCompletions.some((c) => reqCourseIds.has(c.courseId));
+    const hasCompletedRequired = window.AI360Metrics
+      ? window.AI360Metrics.requiredDone(emp)
+      : myCompletions.some((c) => reqCourseIds.has(c.courseId));
 
     const latestAssessment = getLatestAssessmentForEmployee(empId);
     const h1 = myAssessments.find((a) => a.roundId === 'RND-2026-H1') || null;
@@ -431,6 +440,8 @@
   }
 
   function buildRecommendationsForEmployee(emp, weaknesses, myEnrollments, myCompletions) {
+    // 추천 기준은 js/growth.js(AI360Curate) 한 곳에서 관리 — 홈 · 도우미 · 학습 코치가 같은 결과를 보여 줌
+    if (window.AI360Curate) return window.AI360Curate.recommendations(emp);
     const completedIds = new Set(myCompletions.map((c) => c.courseId));
     const enrolledIds = new Set(myEnrollments.map((e) => e.courseId));
     const recs = [];
@@ -575,7 +586,8 @@
   }
 
   function registerCourse(input) {
-    const seq = db.courses.length + 1;
+    // 삭제된 교육이 있어도 번호가 겹치지 않도록 가장 큰 번호 다음을 사용
+    const seq = db.courses.reduce((m, c) => Math.max(m, Number(String(c.id).replace(/\D/g, '')) || 0), 0) + 1;
     const id = `CRS-${String(seq).padStart(3, '0')}`;
     const hours = calcDurationHours(input.startTime, input.endTime) || 3;
     const course = {
@@ -600,6 +612,7 @@
       applyStart: input.applyStart,
       applyEnd: input.applyEnd,
       required: Boolean(input.required),
+      reqGroups: input.required && Array.isArray(input.reqGroups) ? input.reqGroups.slice() : [], // 필수 대상 그룹 (비어 있으면 신청 대상 직급의 그룹)
       allowWalkIn: input.allowWalkIn !== false,
       completionRule: input.completionRule || '현장 QR 출석 인증',
       status: '신청 중',
@@ -741,7 +754,8 @@
       employeeId,
       enrolledAt: nowStr(),
       channel,
-      status: 'active'
+      status: 'active',
+      source: 'actual'
     });
     addAuditLog('교육 신청', `${emp.name} ${emp.rank}(${emp.dept}) — 「${course.title}」 ${channel}`);
     saveDB(true);
@@ -767,11 +781,12 @@
     if (!hours) return { ok: false, message: '종료 시간이 시작 시간보다 늦어야 합니다.' };
     const activeEnroll = db.enrollments.filter((e) => e.courseId === courseId && e.status === 'active').length;
     if ('capacity' in p && Number(p.capacity) < activeEnroll) return { ok: false, message: `정원은 현재 신청 인원(${activeEnroll}명)보다 적게 줄일 수 없습니다.` };
+    if (p.required && Array.isArray(p.reqGroups) && !p.reqGroups.length) return { ok: false, message: '필수교육은 대상 그룹을 1개 이상 고르세요.' };
     const applyStart = str(p.applyStart || course.applyStart);
     const applyEnd = str(p.applyEnd || course.applyEnd);
     if (applyStart && applyEnd && applyStart > applyEnd) return { ok: false, message: '신청 마감일이 신청 시작일보다 빠릅니다.' };
 
-    const before = { title: course.title, date: course.date, hours: course.hours, required: course.required };
+    const before = { title: course.title, date: course.date, hours: course.hours, required: course.required, reqGroups: window.AI360Req ? window.AI360Req.reqGroupsOf(course) : [] };
     const changed = [];
     const set = (k, v) => { if (v !== undefined && course[k] !== v) { course[k] = v; changed.push(k); } };
     ['title', 'purpose', 'topic', 'targetType', 'instructorName', 'instructorOrg', 'date', 'place'].forEach((k) => { if (k in p) set(k, str(p[k])); });
@@ -779,6 +794,11 @@
     set('applyStart', applyStart); set('applyEnd', applyEnd);
     if ('capacity' in p) set('capacity', Number(p.capacity) || course.capacity);
     if ('required' in p) set('required', Boolean(p.required));
+    if (Array.isArray(p.reqGroups)) {
+      const nextG = course.required ? p.reqGroups.slice().sort() : [];
+      const nowG = before.reqGroups.slice().sort();
+      if (nextG.join() !== nowG.join()) { course.reqGroups = nextG; if (course.required) changed.push('reqGroups'); }
+    }
     if (!changed.length) return { ok: true, changed: [], message: '바뀐 내용이 없습니다.' };
 
     // 안내문 문안 갱신
@@ -791,7 +811,7 @@
     let fixedComp = 0;
     if (before.hours !== course.hours) db.completions.forEach((c) => { if (c.courseId === courseId) { c.hours = course.hours; fixedComp++; } });
 
-    const LB = { title: '교육명', purpose: '목적', topic: '주제', targetType: '대상', instructorName: '강사', instructorOrg: '강사 소속', date: '일자', place: '장소', startTime: '시작', endTime: '종료', hours: '이수시간', applyStart: '신청 시작', applyEnd: '신청 마감', capacity: '정원', required: '교육 구분' };
+    const LB = { reqGroups: '필수 대상 그룹', title: '교육명', purpose: '목적', topic: '주제', targetType: '대상', instructorName: '강사', instructorOrg: '강사 소속', date: '일자', place: '장소', startTime: '시작', endTime: '종료', hours: '이수시간', applyStart: '신청 시작', applyEnd: '신청 마감', capacity: '정원', required: '교육 구분' };
     addAuditLog('교육 정보 수정', `관리자 — 「${course.title}」(${course.id}) ${changed.map((k) => LB[k] || k).join('·')} 수정${fixedComp ? ` · 수료 ${fixedComp}명 인정시간 ${course.hours}시간으로 정정` : ''}`);
     saveDB(true);
     return { ok: true, changed, fixedComp, noticeSent: !!course.noticeSent, message: `「${course.title}」 교육 정보를 수정했습니다.` };
@@ -862,7 +882,8 @@
         employeeId,
         enrolledAt: nowStr(),
         channel: '현장QR신청',
-        status: 'active'
+        status: 'active',
+        source: 'actual'
       });
       walkInApplied = true;
     }
@@ -874,14 +895,16 @@
       employeeId,
       checkedAt,
       method: walkInApplied ? '현장신청+QR인증' : 'QR인증',
-      manualReason: null
+      manualReason: null,
+      source: 'actual'
     });
     db.completions.push({
       id: `CMP-${courseId}-${employeeId}`,
       courseId,
       employeeId,
       hours: course.hours,
-      completedAt: checkedAt
+      completedAt: checkedAt,
+      source: 'actual'
     });
 
     addAuditLog(
@@ -914,7 +937,8 @@
         employeeId,
         enrolledAt: nowStr(),
         channel: '관리자직권등록',
-        status: 'active'
+        status: 'active',
+        source: 'actual'
       });
     }
 
@@ -925,14 +949,16 @@
       employeeId,
       checkedAt,
       method: '관리자 수동보정',
-      manualReason: reason.trim()
+      manualReason: reason.trim(),
+      source: 'actual'
     });
     db.completions.push({
       id: `CMP-MAN-${courseId}-${employeeId}`,
       courseId,
       employeeId,
       hours: course.hours,
-      completedAt: checkedAt
+      completedAt: checkedAt,
+      source: 'actual'
     });
 
     addAuditLog('출석 누락자 수동 수료 보정', `${emp.name} ${emp.rank}(${emp.dept}) — 「${course.title}」 사유: ${reason.trim()}`);
@@ -969,7 +995,8 @@
         S5: Number(scores.S5 || 5)
       },
       comment: (comment || '').trim(),
-      submittedAt: nowStr()
+      submittedAt: nowStr(),
+      source: 'actual'
     });
 
     addAuditLog('만족도 조사 응답', `${emp.name} ${emp.rank}(${emp.dept}) — 「${course.title}」 만족도 제출`);
@@ -987,6 +1014,7 @@
     if (round.status !== 'open') return { ok: false, message: '현재 마감된 진단 회차입니다.' };
 
     const rec = createAssessmentRecord(roundId, employeeId, answers, nowStr());
+    rec.source = 'actual'; // 시연용 가상데이터와 구분
     const idx = db.assessment_responses.findIndex((r) => r.roundId === roundId && r.employeeId === employeeId);
     if (idx >= 0) {
       db.assessment_responses[idx] = rec;
@@ -1106,6 +1134,7 @@
       };
     }
 
+    const hasGroup = /^그룹/.test(header[6] || ''); // (선택) 7번째 열 「그룹」 — A·B·C 직접 지정, 빈칸이면 직급으로 자동
     const validRanks = new Set(['과장', '서기관', '사무관', '주무관']);
     const existingByKey = new Map();
     db.employees.forEach((e) => {
@@ -1121,7 +1150,7 @@
     for (let r = 1; r < rowsArray.length; r++) {
       const row = rowsArray[r];
       if (!row || row.every((cell) => !String(cell || '').trim())) continue;
-      const [seqStr, org, rawBureauInput, dept, rank, name] = row.map((c) => String(c ?? '').trim());
+      const [seqStr, org, rawBureauInput, dept, rank, name, groupInput] = row.map((c) => String(c ?? '').trim());
       const rowNum = r + 1;
 
       if (!org || !dept || !rank || !name) {
@@ -1130,6 +1159,12 @@
       }
       if (!validRanks.has(rank)) {
         errors.push({ rowNum, reason: `허용되지 않는 직급명('${rank}') — 과장/서기관/사무관/주무관 중 입력`, raw: row.slice(0, 6) });
+        continue;
+      }
+
+      const group = hasGroup ? (groupInput || '').toUpperCase() : '';
+      if (group && !['A', 'B', 'C'].includes(group)) {
+        errors.push({ rowNum, reason: `그룹은 A · B · C 중 하나로 입력 ('${groupInput}')`, raw: row.slice(0, 7) });
         continue;
       }
 
@@ -1160,6 +1195,7 @@
         rank,
         name,
         changeType,
+        group,
         matchedId: match ? match.id : null
       });
     }
@@ -1173,7 +1209,8 @@
       unchangedCount,
       errorCount: errors.length,
       errors,
-      items: parsedItems
+      items: parsedItems,
+      hasGroup
     };
   }
 
@@ -1228,6 +1265,7 @@
   function applyRosterUpload(preview, mode) {
     if (!preview || !preview.ok) return { ok: false, message: '유효한 미리보기 결과가 없습니다.' };
 
+    const assigned = []; // [직원 id, 그룹]
     if (mode === 'replace') {
       db.employees = preview.items.map((it, idx) => ({
         id: it.matchedId || `EMP-U${String(idx + 1).padStart(4, '0')}`,
@@ -1240,6 +1278,7 @@
         name: it.name,
         is_sample: true
       }));
+      preview.items.forEach((it, idx) => assigned.push([db.employees[idx].id, it.group]));
       // 현재 세션 사용자가 목록에 없으면 첫 직원으로 안전 보정
       if (!db.employees.some((e) => e.id === session.employeeId) && db.employees[0]) {
         session.employeeId = db.employees[0].id;
@@ -1257,9 +1296,11 @@
             target.bureau = it.bureau;
             target.dept = it.dept;
             target.rank = it.rank;
+            assigned.push([target.id, it.group]);
           }
         } else {
           maxSeq++;
+          assigned.push([`EMP-${String(maxSeq).padStart(4, '0')}`, it.group]);
           db.employees.push({
             id: `EMP-${String(maxSeq).padStart(4, '0')}`,
             seq: maxSeq,
@@ -1277,6 +1318,7 @@
       addAuditLog('명단 엑셀 추가·갱신', `신규 ${preview.newCount}명 추가, 변경 ${preview.updatedCount}명 갱신 (총 ${db.employees.length}명)`);
     }
 
+    if (preview.hasGroup && window.AI360Req) window.AI360Req.setMembers(assigned);
     saveDB(false);
     saveSession(true);
     return { ok: true, total: db.employees.length };

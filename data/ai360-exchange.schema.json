@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI 360 기관 간 교환자료 ai360-exchange/1.0",
+  "description": "기관 전체 합계와 공개 동의한 AI 활용사례만 담습니다. 성명·부서·개인별 점수 등 개인 기록은 담지 않습니다. criteria.minGroup 미만 집단의 값은 null 이며 suppressed 가 true 입니다.",
+  "type": "object",
+  "required": ["schema", "metricVersion", "generatedAt", "dataNature", "org", "criteria", "metrics", "domains"],
+  "properties": {
+    "schema": { "const": "ai360-exchange/1.0" },
+    "metricVersion": { "type": "string", "description": "지표 정의서 버전. 다르면 직접 비교하지 않습니다." },
+    "generatedAt": { "type": "string", "description": "YYYY-MM-DD HH:mm" },
+    "dataNature": { "enum": ["sample", "mixed", "actual", "none"], "description": "sample: 전부 가상, mixed: 가상 일부 포함, actual: 화면에서 입력된 기록만" },
+    "org": {
+      "type": "object",
+      "required": ["code", "name", "headcount"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "type": { "type": "string" },
+        "headcount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "criteria": {
+      "type": "object",
+      "required": ["reqRule", "rateBasis", "minGroup"],
+      "properties": {
+        "reqRule": { "type": "string", "maxLength": 60, "description": "그룹별 필수교육 이수 기준. 예: A:2,B:1,C:1 (all 은 종료된 필수교육 전부)" },
+        "rateBasis": { "enum": ["all", "ended"], "description": "수료율 분모: all 전체 신청, ended 종료 과정 신청" },
+        "minGroup": { "type": "integer", "minimum": 3 }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "description": "키는 지표 번호 M01~M13. 산식은 definitions 참조",
+      "propertyNames": { "pattern": "^M[0-9]{2}$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value", "unit"],
+        "properties": {
+          "value": { "type": ["number", "null"] },
+          "unit": { "type": "string" },
+          "num": { "type": ["number", "null"] },
+          "den": { "type": ["number", "null"] },
+          "suppressed": { "type": "boolean" }
+        }
+      }
+    },
+    "domains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "score"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^Q[1-7]$" },
+          "name": { "type": "string" },
+          "score": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+          "n": { "type": "integer" },
+          "suppressed": { "type": "boolean" }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": ["title"],
+        "properties": {
+          "title": { "type": "string", "maxLength": 80 },
+          "area": { "type": "string" },
+          "type": { "type": "string" },
+          "tool": { "type": "string" },
+          "desc": { "type": "string", "maxLength": 500 },
+          "prompt": { "type": "string", "maxLength": 1500 },
+          "beforeMin": { "type": "number" },
+          "afterMin": { "type": "number" },
+          "perMonth": { "type": "number" }
+        }
+      }
+    },
+    "definitions": { "type": "array", "items": { "type": "object" } }
+  }
+}

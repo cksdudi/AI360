@@ -220,7 +220,7 @@
       const list = rosterRows(summary);
       const html = `
         <div class="official-doc-sheet roster-sheet">
-          <div class="doc-header-org">산 업 통 상 부</div>
+          <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
           <h1 class="doc-main-title">「${esc(course.title)}」 참석자 명부</h1>
           <div class="doc-sub-meta"><span>일시: ${esc(course.date)} ${esc(course.startTime)}~${esc(course.endTime)}</span><span>장소: ${esc(course.place)}</span></div>
           <table class="roster-sign-table">
@@ -517,7 +517,7 @@
       const html = `
         <div class="official-doc-sheet">
           <div class="doc-sample-watermark">[시연용 샘플 · 가상 수치]</div>
-          <div class="doc-header-org">산 업 통 상 부</div>
+          <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
           <div class="doc-sub-meta"><span>작성: 정보관리담당관</span><span>작성일: ${esc(Store.nowStr().slice(0, 10))}</span></div>
           <h1 class="doc-main-title">${annualState.year}년 AI 역량강화 교육 운영 현황</h1>
           <div class="ai-doc-body">

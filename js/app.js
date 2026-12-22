@@ -833,11 +833,12 @@
     const orgSummaries = (db.orgs || []).map((o) => o.name || o).map((orgName) => {
       const orgEmps = db.employees.filter((e) => e.org === orgName);
       const orgEmpIds = new Set(orgEmps.map((e) => e.id));
-      const orgCompCount = periodCompletions.filter((comp) => orgEmpIds.has(comp.employeeId)).length;
-      const orgRate = orgEmps.length > 0 ? Math.round((orgCompCount / orgEmps.length) * 100) : 0;
+      const orgComps = periodCompletions.filter((comp) => orgEmpIds.has(comp.employeeId));
+      const orgCompCount = orgComps.length;
+      const orgRate = orgEmps.length > 0 ? Math.round((new Set(orgComps.map((c) => c.employeeId)).size / orgEmps.length) * 100) : 0; // 수료 실인원 ÷ 재적인원
       
       // 역량 점수
-      const orgAss = db.assessment_responses.filter((a) => orgEmpIds.has(a.employeeId));
+      const orgAss = orgEmps.map((e) => Store.getLatestAssessmentForEmployee(e.id)).filter(Boolean); // 개인별 최근 회차만 (회차 중복 집계 방지)
       const avgScore = orgAss.length > 0 ? (orgAss.reduce((sum, a) => sum + a.totalScore, 0) / orgAss.length).toFixed(1) : '0';
       const gInfo = getGradeInfo(Number(avgScore));
 
@@ -855,7 +856,7 @@
       <div class="official-doc-sheet exec-summary-sheet one-page-strict">
         <div class="doc-header-band" style="margin-bottom:4px;padding-bottom:4px;border-bottom:1.5px solid #0f2942;display:flex;justify-content:space-between;align-items:flex-end;">
           <div>
-            <div class="doc-header-org" style="font-size:10px;color:#1e3a8a;font-weight:800;letter-spacing:1px;">산 업 통 상 부 · AI 역량 육성 보고</div>
+            <div class="doc-header-org" style="font-size:10px;color:#1e3a8a;font-weight:800;letter-spacing:1px;">${window.AI360Config.ORG_NAME.split('').join(' ')} · AI 역량 육성 보고</div>
             <h1 class="doc-main-title" style="font-size:17px;margin:2px 0;font-weight:900;color:#09192b;">2026년도 「AI 360」 집합교육 및 직원 역량 성과 보고 (기관장 요약)</h1>
           </div>
           <div style="font-size:9.5px;text-align:right;color:#475569;line-height:1.3;">
@@ -880,7 +881,7 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>1,000명</strong></td>
+                <td><strong>${wholeStats.headcount.toLocaleString()}명</strong></td>
                 <td><strong>${periodCourses.length}개 과정</strong></td>
                 <td><strong style="color:#1d4ed8;">${periodCompletions.length.toLocaleString()}건</strong></td>
                 <td><strong>${totalHours.toLocaleString()}h</strong></td>
@@ -900,7 +901,7 @@
                 <th>소속기관명</th>
                 <th class="text-center">재적인원</th>
                 <th class="text-center">수료실적</th>
-                <th class="text-center">이수율</th>
+                <th class="text-center">이수율(실인원)</th>
                 <th class="text-center">평균 역량점수</th>
                 <th class="text-center">역량 등급</th>
               </tr>
@@ -922,7 +923,7 @@
 
         <!-- 3. 교육 전후 역량 상승 효과 분석 -->
         <div class="doc-section">
-          <div class="doc-sec-title">3. 집합교육 수료 여부에 따른 직원 AI 역량 향상 실증 분석</div>
+          <div class="doc-sec-title">3. 교육 전후 AI 역량 점수 변화 (비교집단 대비)</div>
           ${(() => {
             const G = window.AI360Loop.growth();
             if (!G) return '<p>진단 회차가 2회 이상 쌓이면 자동으로 분석됩니다.</p>';
@@ -946,7 +947,7 @@
               </tr>`).join('')}
             </tbody>
           </table>
-          <div style="font-size:9.5px;color:#64748b;margin-top:3px;">※ 두 회차 진단에 모두 응답한 직원 기준, 하반기 진단 응답 시점까지의 수료 이력으로 구분 · 현재 데이터로 자동 계산</div>`;
+          <div style="font-size:9.5px;color:#64748b;margin-top:3px;">※ 두 회차에 모두 응답한 직원 기준, 두 응답 사이에 수료한 교육으로 구분 · <strong>${esc(G.verdict.t)}</strong></div>`;
           })()}
         </div>
 
@@ -954,7 +955,7 @@
         <div class="doc-section">
           <div class="doc-sec-title">4. 주요 성과 및 향후 계획 (종합 의견)</div>
           <div class="doc-pre">○ [행정 혁신] 단일 과정 등록으로 QR 3종, 계획서·안내문 공문서, 현장 출결, 결과보고서 자동 생성하여 교육 1과정 담당자 업무 ${window.AI360Loop.savingSummary().pct}% 절감(담당자 실무 기준)
-${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 실증] 수료 직원의 재진단 역량 점수가 평균 +${G.doneDelta}점 상승하여 미수료군(+${G.noneDelta}점) 대비 ${G.gap}점 높음 — 진단→교육→재진단 순환 효과` : '○ [역량 실증] 재진단 결과 축적 후 자동 분석'; })()}
+${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 수료군 ${G.doneDelta >= 0 ? '+' : ''}${G.doneDelta}점, 비교집단 ${G.noneDelta >= 0 ? '+' : ''}${G.noneDelta}점 — ${esc(G.verdict.t)}` : '○ [역량 변화] 재진단 결과 축적 후 자동 분석'; })()}
 ○ [향후 계획] 보완 영역(프롬프트 설계·공공데이터 분석) 중심 소규모 맞춤 클리닉을 확대하고 미이수 단위 집중 독려 추진</div>
         </div>
 
@@ -992,7 +993,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 실증] 
       const sats = db.satisfaction_responses.filter((s) => s.courseId === c.id);
       let satAvg = '-';
       if (sats.length > 0) {
-        const sum = sats.reduce((acc, cur) => acc + (cur.scores.q1 + cur.scores.q2 + cur.scores.q3 + cur.scores.q4 + cur.scores.q5) / 5, 0);
+        const sum = sats.reduce((acc, cur) => acc + (cur.scores.S1 + cur.scores.S2 + cur.scores.S3 + cur.scores.S4 + cur.scores.S5) / 5, 0);
         satAvg = (sum / sats.length).toFixed(1);
         satScores.push(Number(satAvg));
       }
@@ -1141,7 +1142,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 실증] 
       const sats = db.satisfaction_responses.filter((s) => s.courseId === c.id);
       let satAvg = '-';
       if (sats.length > 0) {
-        const sum = sats.reduce((acc, cur) => acc + (cur.scores.q1 + cur.scores.q2 + cur.scores.q3 + cur.scores.q4 + cur.scores.q5) / 5, 0);
+        const sum = sats.reduce((acc, cur) => acc + (cur.scores.S1 + cur.scores.S2 + cur.scores.S3 + cur.scores.S4 + cur.scores.S5) / 5, 0);
         satAvg = (sum / sats.length).toFixed(1);
       }
       const rate = enrolled > 0 ? ((completed / enrolled) * 100).toFixed(1) : '0';
@@ -1149,7 +1150,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 실증] 
     });
 
     const filename = `AI360_대시보드운영실적_${startDate}_${endDate}.xlsx`;
-    exportToXLSX(filename, '대시보드실적', headers, rows);
+    exportToXLSX([headers, ...rows], filename, '대시보드실적');
     showToast(`설정하신 기간(${startDate} ~ ${endDate})의 대시보드 실적 엑셀 다운로드가 완료되었습니다.`, 'success');
   }
 

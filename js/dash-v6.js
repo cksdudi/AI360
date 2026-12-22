@@ -447,9 +447,9 @@
           <div class="kpi-sub">진단 인원 ${whole.assessedCount.toLocaleString()}명 기준</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">교육 효과 (재진단 상승폭)</div>
-          <div class="kpi-value">${G ? `+${G.doneDelta}점` : '-'}</div>
-          <div class="kpi-sub">${G ? `수료자 기준 · 미수료자 +${G.noneDelta}점` : '재진단 후 자동 계산'}</div>
+          <div class="kpi-label">교육 전후 점수 변화</div>
+          <div class="kpi-value">${G ? `${G.doneDelta >= 0 ? '+' : ''}${G.doneDelta}점` : '-'}</div>
+          <div class="kpi-sub">${G ? `수료군 · 비교집단 ${G.noneDelta >= 0 ? '+' : ''}${G.noneDelta}점${G.verdict.lv === 'sample' ? ' · 가상데이터' : ''}` : '재진단 후 자동 계산'}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">선도 · 심화 등급</div>

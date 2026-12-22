@@ -52,6 +52,9 @@
     'student-assessment': 'student-dashboard',
     'student-materials': 'student-dashboard',
     'student-growth': 'student-dashboard',
+    'student-skill': 'student-dashboard',
+    'student-cases': 'student-dashboard',
+    'mgr-ax': 'mgr-overview',
     'mgr-members': 'mgr-overview',
     'mgr-reminders': 'mgr-overview'
   };
@@ -64,6 +67,11 @@
     'admin-ai-report': ['admin-analysis', { analysisTab: 'edu', scrollAna: true }],
     'perf-annual': ['admin-analysis', { analysisTab: 'report' }],
     'admin-analytics': ['admin-analysis', { analysisTab: 'perf' }],
+    'admin-required': ['admin-analysis', { analysisTab: 'req' }],
+    'admin-heatmap': ['admin-analysis', { analysisTab: 'heat' }],
+    'admin-ax': ['admin-analysis', { analysisTab: 'ax' }],
+    'admin-trust': ['admin-analysis', { analysisTab: 'trust' }],
+    'admin-share': ['admin-settings', { settingsTab: 'share' }],
     'admin-comp-status': ['admin-annual', { annualTab: 'coach' }],
     'admin-assessments': ['admin-annual', { annualTab: 'round' }],
     'admin-instructors': ['admin-work', { workStep: 'edu-plan', insMore: true }],

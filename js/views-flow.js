@@ -24,7 +24,7 @@
   const SUBTABS = {
     'admin-analysis': {
       key: 'analysisTab', def: 'edu', eyebrow: '분석 · 보고',
-      tabs: [['edu', '🔎 AI 분석가 · 교육 현황'], ['report', '📄 현황보고 (기간 · 프로그램별)'], ['perf', '🏛️ 기관별 성과']]
+      tabs: [['edu', '🔎 AI 분석가 · 교육 현황'], ['report', '📄 현황보고 (기간 · 프로그램별)'], ['perf', '🏛️ 기관별 성과'], ['req', '✅ 필수교육 이수'], ['heat', '🗺️ 역량 히트맵'], ['ax', '🚀 AX 성과'], ['trust', '🧾 지표 기준 · 데이터 점검']]
     },
     'admin-annual': {
       key: 'annualTab', def: 'round', eyebrow: '연간 업무',
@@ -32,7 +32,7 @@
     },
     'admin-settings': {
       key: 'settingsTab', def: 'roster', eyebrow: '설정 · 목록',
-      tabs: [['roster', '🗂️ 교육생'], ['courses', '📋 교육과정 · 교재'], ['completions', '🎓 수료생'], ['esaram', '🔗 e사람 연계'], ['ai', '🧠 AI 모델 연결'], ['managers', '🛡️ 담당자 지정']]
+      tabs: [['roster', '🗂️ 교육생'], ['courses', '📋 교육과정 · 교재'], ['completions', '🎓 수료생'], ['esaram', '🔗 e사람 연계'], ['ai', '🧠 AI 모델 연결'], ['managers', '🛡️ 담당자 지정'], ['share', '🏛️ 범정부 공동활용']]
     }
   };
 
@@ -56,6 +56,11 @@
       case 'admin-settings:esaram': AIV.renderAdminAIMenu('admin-esaram', sub); break;
       case 'admin-settings:ai': AIV.renderAdminAIMenu('admin-ai-settings', sub); break;
       case 'admin-settings:managers': X.renderAdminExtraMenu('admin-managers', sub); break;
+      case 'admin-analysis:req': window.AI360Req.render(sub); break;
+      case 'admin-analysis:heat': window.AI360AX.renderHeat(sub); break;
+      case 'admin-analysis:ax': window.AI360AX.renderAX(sub); break;
+      case 'admin-analysis:trust': window.AI360AX.renderTrust(sub); break;
+      case 'admin-settings:share': window.AI360Share.render(sub); break;
       default: sub.innerHTML = '<div class="card empty-hint">준비 중인 화면입니다.</div>';
     }
   }
@@ -304,8 +309,8 @@
   /* =========================================================================
    * 교육생 · 담당자 — 사이드 메뉴에서 뺀 보조 화면을 화면 안 탭으로 연결
    * ========================================================================= */
-  const STUDENT_SUBS = [['student-assessment', '🧭 AI 역량 진단'], ['student-materials', '📘 교재 확인'], ['student-growth', '📈 나의 성장 기록']];
-  const MGR_TABS = [['mgr-overview', '📊 우리 단위 현황'], ['mgr-members', '👥 소속 구성원 목록'], ['mgr-reminders', '📣 미이수 · 미응답 독려']];
+  const STUDENT_SUBS = [['student-assessment', '🧭 AI 역량 진단'], ['student-skill', '📝 지식 · 실전 평가'], ['student-growth', '🪪 AI 성장 여권'], ['student-cases', '💡 AI 활용사례'], ['student-materials', '📘 교재 확인']];
+  const MGR_TABS = [['mgr-overview', '📊 우리 단위 현황'], ['mgr-members', '👥 소속 구성원 목록'], ['mgr-reminders', '📣 미이수 · 미응답 독려'], ['mgr-ax', '🗺️ 역량 히트맵 · AX 성과']];
 
   function decorate(session, container) {
     if (!container) return;

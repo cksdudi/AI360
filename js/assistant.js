@@ -760,7 +760,7 @@
       html: `<p>올해 상시학습 <strong>${s.total}시간 / ${s.target}시간</strong> (달성률 ${s.rate}%)입니다.</p>
         <ul class="asst-ul"><li>AI 360 수료: ${s.ai360Hours}시간 (e사람 반영 완료 ${s.transferredHours}시간${s.pendingHours > 0 ? `, <strong>반영 대기 ${s.pendingHours}시간</strong>` : ''})</li><li>타 기관·사이버 등 e사람 기존 실적: ${s.externalHours}시간</li><li>${s.remain > 0 ? `남은 시간 <strong>${s.remain}시간</strong>` : '목표 달성 🎉'}</li></ul>
         <p class="asst-sub">${s.pendingHours > 0 ? '반영 대기분은 담당자가 일괄 반영하면 알림함으로 안내됩니다. 직접 입력하지 않으셔도 됩니다.' : 'AI 360 수료 실적은 e사람에 자동 반영되어 별도 입력이 필요 없습니다.'}</p>`,
-      actions: [act('나의 AI 성장 기록', go('student-growth')), act('남은 시간 채울 교육 추천', () => handle('나한테 맞는 교육 추천해줘'))], answered: true
+      actions: [act('AI 성장 여권', go('student-growth')), act('남은 시간 채울 교육 추천', () => handle('나한테 맞는 교육 추천해줘'))], answered: true
     };
   }
   function myActive() {
@@ -813,7 +813,7 @@
     return {
       html: `<p>수료 <strong>${comps.length}과정 · ${comps.reduce((a, c) => a + Number(c.hours || 0), 0)}시간</strong>입니다.</p>
         <div class="asst-list">${comps.map((c) => { const co = courseOf(c.courseId); return `<div class="asst-li"><span class="asst-tag">${esc((c.completedAt || '').slice(0, 10))}</span><div><strong>${esc(co ? co.title : c.courseId)}</strong><small>${c.hours}시간 인정 · QR 출석 인증</small></div></div>`; }).join('')}</div>`,
-      actions: [act('나의 AI 성장 기록', go('student-growth'))], answered: true
+      actions: [act('AI 성장 여권', go('student-growth'))], answered: true
     };
   }
   function stuMaterials() {

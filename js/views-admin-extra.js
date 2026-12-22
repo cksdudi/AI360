@@ -14,6 +14,7 @@
   let rosterOrgFilter = 'ALL';
   let rosterRankFilter = 'ALL';
   let rosterSearch = '';
+  let rosterGroupFilter = 'ALL';
   let lastUploadPreview = null;
 
   let mgrLevelTab = 'dept'; // 'org' | 'bureau' | 'dept'
@@ -252,10 +253,14 @@
    * ========================================================================= */
   function renderAdminRoster(container) {
     const db = Store.getDB();
+    const Req = window.AI360Req;
+    const gCfg = Req.config();
+    const gOf = (e) => Req.groupOf(e, gCfg);
 
     const filtered = db.employees.filter((e) => {
       if (rosterOrgFilter !== 'ALL' && e.org !== rosterOrgFilter) return false;
       if (rosterRankFilter !== 'ALL' && e.rank !== rosterRankFilter) return false;
+      if (rosterGroupFilter !== 'ALL' && (gOf(e).id || '-') !== rosterGroupFilter) return false;
       if (rosterSearch) {
         const q = rosterSearch.toLowerCase();
         if (!e.name.toLowerCase().includes(q) && !e.dept.toLowerCase().includes(q) && !e.bureau.toLowerCase().includes(q)) return false;
@@ -271,7 +276,7 @@
           <p class="page-desc">직원 명부 조회 · 엑셀 동기화</p>
         </div>
         <div class="head-actions">
-          <button id="btn-dl-roster-template" class="btn btn-outline">📥 명단양식 다운로드 (6컬럼+예시 3행)</button>
+          <button id="btn-dl-roster-template" class="btn btn-outline">📥 명단양식 다운로드</button>
           <button id="btn-dl-full-roster" class="btn btn-outline">📥 전체 등록명단 다운로드 (${db.employees.length}명)</button>
         </div>
       </div>
@@ -281,7 +286,7 @@
         <div class="card-header">
           <div>
             <h3>📤 명단 엑셀 업로드 (.xlsx / .csv) 및 사전 검증</h3>
-            <p class="text-muted">필수 컬럼 순서: <code>연번 / 소속기관명 / 실국명 / 부서명(팀명) / 직급명 / 이름</code> (소규모 직속기관은 실국명 <code>-</code> 입력 시 자동 <code>(기관 직속)</code> 처리)</p>
+            <p class="text-muted">필수 컬럼 순서: <code>연번 / 소속기관명 / 실국명 / 부서명(팀명) / 직급명 / 이름</code> · 선택: 7번째 열 <code>그룹</code>(A·B·C, 빈칸은 직급별 자동) (소규모 직속기관은 실국명 <code>-</code> 입력 시 자동 <code>(기관 직속)</code> 처리)</p>
           </div>
           <button id="btn-demo-upload-sim" class="btn btn-xs btn-accent">✨ 시연용 샘플 파일(신규 3·변경 2·오류 1) 즉시 검증 체험</button>
         </div>
@@ -307,6 +312,10 @@
           <option value="ALL">전체 직급</option>
           ${['과장', '서기관', '사무관', '주무관'].map((rk) => `<option value="${rk}" ${rosterRankFilter === rk ? 'selected' : ''}>${rk}</option>`).join('')}
         </select>
+        <select id="roster-group-sel" class="form-select" aria-label="교육 그룹">
+          <option value="ALL">전체 그룹</option>
+          ${Req.IDS.map((id) => `<option value="${id}" ${rosterGroupFilter === id ? 'selected' : ''}>${id} ${esc(gCfg.groups[id].name)}</option>`).join('')}
+        </select>
         <span class="ml-auto text-muted">검색 결과: <strong>${filtered.length.toLocaleString()}명</strong></span>
       </div>
 
@@ -314,7 +323,7 @@
         <div class="table-wrap" style="max-height:420px;overflow:auto">
           <table class="data-table">
             <thead>
-              <tr><th>연번</th><th>소속기관명</th><th>실·국명</th><th>부서명(팀명)</th><th>직급명</th><th>이름</th><th>구분</th></tr>
+              <tr><th>연번</th><th>소속기관명</th><th>실·국명</th><th>부서명(팀명)</th><th>직급명</th><th>이름</th><th>교육 그룹</th></tr>
             </thead>
             <tbody>
               ${filtered.slice(0, 150).map((e) => `
@@ -325,7 +334,7 @@
                   <td>${esc(e.dept)}</td>
                   <td>${esc(e.rank)}</td>
                   <td><button class="link-btn" data-emp-modal="${esc(e.id)}"><strong>${esc(e.name)}</strong></button></td>
-                  <td><span class="badge-subtle">기본</span></td>
+                  <td><select class="form-select select-xs" data-emp-group="${esc(e.id)}" aria-label="${esc(e.name)} 교육 그룹"><option value="">자동 (${gCfg.ranks[e.rank] || '제외'})</option>${Req.IDS.map((id) => `<option value="${id}" ${!gOf(e).auto && gOf(e).id === id ? 'selected' : ''}>${id} ${esc(gCfg.groups[id].name)}</option>`).join('')}</select></td>
                 </tr>
               `).join('')}
             </tbody>
@@ -338,19 +347,19 @@
     // 양식 다운로드 (PDF p.6 명시: 6개 컬럼 + 예시 3행 엑셀!)
     container.querySelector('#btn-dl-roster-template')?.addEventListener('click', () => {
       const templateRows = [
-        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름'],
-        [1, '산업통상부', '대변인', '홍보담당관', '과장', '성현연'],
-        [2, '산업통상부', '대변인', '홍보담당관', '서기관', '최은빈'],
-        [3, '동부광산안전사무소', '-', '동부광산안전사무소', '주무관', '신정아']
+        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '그룹'],
+        [1, '산업통상부', '대변인', '홍보담당관', '과장', '성현연', ''],
+        [2, '산업통상부', '대변인', '홍보담당관', '서기관', '최은빈', 'A'],
+        [3, '동부광산안전사무소', '-', '동부광산안전사무소', '주무관', '신정아', '']
       ];
       downloadExcel('AI360_교육대상자_명단양식.xlsx', '명단', templateRows);
-      showToast('표준 명단양식(6개 컬럼 + 예시 3행) 엑셀이 다운로드되었습니다.', 'success');
+      showToast('표준 명단양식(기본 6열 + 그룹 열, 예시 3행) 엑셀이 다운로드되었습니다.', 'success');
     });
 
     container.querySelector('#btn-dl-full-roster')?.addEventListener('click', () => {
       const rows = [
-        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름'],
-        ...db.employees.map((e) => [e.seq, e.org, e.rawBureau || e.bureau, e.dept, e.rank, e.name])
+        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '그룹'],
+        ...db.employees.map((e) => [e.seq, e.org, e.rawBureau || e.bureau, e.dept, e.rank, e.name, gOf(e).auto ? '' : gOf(e).id])
       ];
       downloadExcel('AI360_전체등록명단_1000명.xlsx', '인원현황', rows);
       showToast('전체 인원 명단 엑셀이 다운로드되었습니다.', 'success');
@@ -402,6 +411,17 @@
       rosterOrgFilter = e.target.value;
       renderAdminRoster(container);
     });
+    container.querySelector('#roster-group-sel')?.addEventListener('change', (e) => {
+      rosterGroupFilter = e.target.value;
+      renderAdminRoster(container);
+    });
+    container.querySelectorAll('[data-emp-group]').forEach((sel) => sel.addEventListener('change', () => {
+      const e = Store.getEmployeeById(sel.dataset.empGroup);
+      Req.setMembers([[e.id, sel.value || null]]);
+      Store.addAuditLog('교육 그룹 변경', `${e.name} ${e.rank}(${e.dept}) → ${sel.value || '직급별 자동'}`);
+      Store.saveDB(true);
+      showToast(`${e.name} ${e.rank}의 그룹을 바꿨습니다.`, 'success');
+    }));
     container.querySelector('#roster-rank-sel')?.addEventListener('change', (e) => {
       rosterRankFilter = e.target.value;
       renderAdminRoster(container);
@@ -650,35 +670,10 @@
     const db = Store.getDB();
     const wholeStats = Store.computeUnitAnalytics({});
 
-    // 교육 수료 건수별 상반기 -> 하반기 역량 점수 성장폭 실증 계산!
-    const h1Map = new Map();
-    const h2Map = new Map();
-    db.assessment_responses.forEach((r) => {
-      if (r.roundId === 'RND-2026-H1') h1Map.set(r.employeeId, r.totalScore);
-      if (r.roundId === 'RND-2026-H2') h2Map.set(r.employeeId, r.totalScore);
-    });
-
-    const buckets = {
-      zero: { label: '교육 미수료군 (0건)', cnt: 0, h1Sum: 0, h2Sum: 0 },
-      one: { label: '1개 과정 수료군', cnt: 0, h1Sum: 0, h2Sum: 0 },
-      multi: { label: '2개 과정 이상 수료군', cnt: 0, h1Sum: 0, h2Sum: 0 }
-    };
-
-    db.employees.forEach((e) => {
-      if (!h1Map.has(e.id) || !h2Map.has(e.id)) return;
-      const cCnt = db.completions.filter((c) => c.employeeId === e.id).length;
-      const b = cCnt === 0 ? buckets.zero : cCnt === 1 ? buckets.one : buckets.multi;
-      b.cnt++;
-      b.h1Sum += h1Map.get(e.id);
-      b.h2Sum += h2Map.get(e.id);
-    });
-
-    const effectRows = Object.values(buckets).map((b) => {
-      const h1Avg = b.cnt ? Math.round((b.h1Sum / b.cnt) * 10) / 10 : 0;
-      const h2Avg = b.cnt ? Math.round((b.h2Sum / b.cnt) * 10) / 10 : 0;
-      const delta = Math.round((h2Avg - h1Avg) * 10) / 10;
-      return { label: b.label, cnt: b.cnt, h1Avg, h2Avg, delta };
-    });
+    // 교육 전후 비교 — 계산 기준은 js/metrics.js effect() (기존 화면 · 보고서 · 엑셀이 같은 값을 사용)
+    const E = window.AI360Metrics.effect();
+    const effectRows = (E ? E.rows : []).map((r) => ({ label: r.label, cnt: r.n, h1Avg: r.before, h2Avg: r.after, delta: r.delta }));
+    const effectNote = E ? E.verdict.t : '두 회차 모두 응답한 직원이 없어 비교할 수 없음';
 
     // 기관별 실적 요약
     const orgPerfRows = db.orgs.map((o) => {
@@ -686,14 +681,14 @@
       return { org: o.name, st };
     });
 
-    const execReportHTML = buildExecutiveOnePageHTML(wholeStats, orgPerfRows, effectRows);
+    const execReportHTML = buildExecutiveOnePageHTML(wholeStats, orgPerfRows, effectRows, effectNote);
 
     container.innerHTML = `
       <div class="page-head">
         <div>
           <span class="section-eyebrow">성과 분석</span>
           <h1 class="page-title">교육 성과 분석 및 보고</h1>
-          <p class="page-desc">기관별 실적 · 역량 상승 분석</p>
+          <p class="page-desc">기관별 실적 · 교육 전후 비교</p>
         </div>
         <div class="head-actions">
           <button id="btn-dl-perf-excel" class="btn btn-outline">📥 전사 성과 분석 엑셀 다운로드</button>
@@ -702,31 +697,7 @@
         </div>
       </div>
 
-      <!-- 교육 전후 역량 변화 분석 (핵심 성과 연결!) -->
-      <div class="card mb-16">
-        <div class="card-header">
-          <div>
-            <h3>📈 집합교육 수료 여부에 따른 교육 전·후 AI 역량 점수 변화 (상·하반기 동시 응답자 분석)</h3>
-            <p class="text-muted">교육 이수 횟수가 많을수록 하반기 역량 진단 점수가 뚜렷하게 상승함을 확인합니다.</p>
-          </div>
-          <span class="badge-subtle">시연용 샘플 분석</span>
-        </div>
-        <div class="effect-cards-grid">
-          ${effectRows.map((er, idx) => `
-            <div class="effect-card ${idx === 2 ? 'best' : ''}">
-              <div class="effect-label">${esc(er.label)} (${er.cnt}명)</div>
-              <div class="effect-scores">
-                <span>상반기 ${er.h1Avg}점</span>
-                <span class="arrow">→</span>
-                <strong>하반기 ${er.h2Avg}점</strong>
-              </div>
-              <div class="effect-delta ${er.delta > 3 ? 'high' : ''}">
-                평균 ${er.delta >= 0 ? '+' : ''}${er.delta}점 상승 ▲
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
+      ${window.AI360AX.effectHTML()}
 
       <!-- 기관장 보고용 1페이지 요약 보고서 미리보기 -->
       <div class="card mb-16">
@@ -781,7 +752,8 @@
           st.totalHours, st.reqCompletionRate, st.diagResponseRate, st.avgCompetencyScore, st.avgGradeInfo.grade
         ]),
         [],
-        ['교육 수료군 구분', '분석 인원(명)', '상반기 평균(점)', '하반기 평균(점)', '평균 상승폭(점)'],
+        [`교육 전후 비교 — ${effectNote}`],
+        ['교육 수료군 구분', '분석 인원(명)', '교육 전 평균(점)', '교육 후 평균(점)', '평균 변화(점)'],
         ...effectRows.map((r) => [r.label, r.cnt, r.h1Avg, r.h2Avg, r.delta])
       ];
       downloadExcel('AI360_전사성과분석_보고자료.xlsx', '성과분석총괄', rows);
@@ -789,7 +761,7 @@
     });
   }
 
-  function buildExecutiveOnePageHTML(wholeStats, orgPerfRows, effectRows) {
+  function buildExecutiveOnePageHTML(wholeStats, orgPerfRows, effectRows, effectNote) {
     const db = Store.getDB();
     const allSats = db.satisfaction_responses;
     const avgSat = allSats.length
@@ -799,7 +771,7 @@
     return `
       <div class="official-doc-sheet exec-summary-sheet">
         <div class="doc-sample-watermark">[시연용 샘플 경영보고서 · 가상 샘플 데이터 기반]</div>
-        <div class="doc-header-org">산 업 통 상 부 · AI 역량 육성 종합보고</div>
+        <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')} · AI 역량 육성 종합보고</div>
         <h1 class="doc-main-title">2026년도 「AI 360」 교육 운영 실적 및 직원 역량 성장 보고 (요약)</h1>
         <div class="doc-sub-meta">
           <span>보고 기준일: 2026. 11. 01.</span>
@@ -861,10 +833,10 @@
         </div>
 
         <div class="doc-section">
-          <div class="doc-sec-title">3. 집합교육 전·후 직원 AI 역량 향상 효과 분석</div>
+          <div class="doc-sec-title">3. 교육 전후 AI 역량 점수 변화 (비교집단 대비) — ${esc(effectNote)}</div>
           <table class="doc-table compact text-center">
             <thead>
-              <tr><th>수료 구분</th><th>분석 대상</th><th>2026 상반기 평균</th><th>2026 하반기 평균</th><th>역량 향상폭 (Δ)</th></tr>
+              <tr><th>수료 구분</th><th>분석 대상</th><th>교육 전 평균</th><th>교육 후 평균</th><th>변화 (Δ)</th></tr>
             </thead>
             <tbody>
               ${effectRows.map((r) => `
@@ -883,7 +855,7 @@
         <div class="doc-section">
           <div class="doc-sec-title">4. 주요 성과 및 향후 추진 계획</div>
           <div class="doc-pre">○ (운영 혁신) 단일 과정 등록만으로 QR 3종(신청·출석·만족도), 계획서, 안내문, 결과보고서까지 자동 생성하여 교육 행정 소요 시간 대폭 절감
-○ (역량 성장) 2과정 이상 수료 직원의 역량 점수가 미수료군 대비 뚜렷하게 상승하여 현장 실습형 집합교육의 실효성 입증
+○ (역량 변화) 교육 전후 점수를 비교집단과 견주어 분석 — ${esc(effectNote)}
 ○ (향후 계획) 하반기 진단 보완 영역(프롬프트 설계·데이터 분석) 중심 맞춤형 클리닉 과정 확대 및 미이수·미응답 단위 집중 독려 추진</div>
         </div>
       </div>

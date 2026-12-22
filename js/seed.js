@@ -99,7 +99,7 @@
     return {
       docNo: `정보관리담당관-${202600 + course.seq}호`,
       title: `${course.title} 운영 계획(안)`,
-      background: `1. 추진 배경 및 목적\n ○ 범정부 초거대 AI 행정 도입 확산에 따라 산업통상부 및 소속기관 직원의 실무 AI 활용 역량 내재화 필요\n ○ ${course.purpose}\n ○ 현장 중심 실습과 QR 기반 전주기(신청·출석·수료·만족도) 자동화로 교육 행정 효율성 제고`,
+      background: `1. 추진 배경 및 목적\n ○ 범정부 초거대 AI 행정 도입 확산에 따라 ${window.AI360Config.ORG_NAME} 및 소속기관 직원의 실무 AI 활용 역량 내재화 필요\n ○ ${course.purpose}\n ○ 현장 중심 실습과 QR 기반 전주기(신청·출석·수료·만족도) 자동화로 교육 행정 효율성 제고`,
       curriculum: `1차시 (60분): ${course.topic} 핵심 개념 및 공공부문 도입 우수사례 분석\n2차시 (${Math.max(60, Math.round((course.hours - 1) * 60))}분): 행정 실무 과제 기반 실습 및 업무 적용 워크숍 (${course.instructorName} ${course.instructorTitle})\n정리 (20분): 공공부문 AI 보안 가이드라인 점검, 질의응답 및 현장 만족도 QR 참여`,
       method: `○ 교육 방식: 오프라인 집합교육 (이론 30% + 실습·토의 70%)\n○ 출결·수료 관리: 교육장 비치 「출석 인증 QR」 스캔 시 실시간 출석 및 수료 자동 처리 (${course.hours}시간 인정)\n○ 사후 환류: 교육 종료 직후 「만족도 조사 QR」 응답(5문항)을 통해 차기 교육과정 설계 반영`,
       adminNote: `○ 교육 대상자는 신청 기간(${course.applyStart} ~ ${course.applyEnd}) 내 신청 QR 또는 AI 360 포털을 통해 사전 신청 요망\n○ 개인 노트북(또는 교육장 실습 PC) 지참, 비공개 행정자료·개인정보 입력 엄금\n○ 상시학습 시간(${course.hours}시간)은 현장 QR 출석 인증 기록을 근거로 일괄 반영 예정`
@@ -119,11 +119,12 @@
       `• 신청기간: ${course.applyStart} ~ ${course.applyEnd}\n` +
       `• 신청방법: AI 360 포털 > [교육 안내·신청] 또는 안내문 QR 스캔 즉시 신청`;
 
-    const email = `제목: [산업통상부 AI 360] 「${course.title}」 집합교육 참가 신청 안내\n\n` +
+    const ORG = window.AI360Config.ORG_NAME;
+    const email = `제목: [${ORG} AI 360] 「${course.title}」 집합교육 참가 신청 안내\n\n` +
       `수신: ${targetLabel} (${course.orgScope || '전 기관 해당자'})\n` +
-      `발신: 산업통상부 AI 역량 교육 총괄담당\n` +
+      `발신: ${ORG} AI 역량 교육 총괄담당\n` +
       `------------------------------------------------------------\n` +
-      `1. 관련: 2026년도 산업통상부 AI 역량 전주기 육성계획\n` +
+      `1. 관련: ${(course.date || '2026').slice(0, 4)}년도 ${ORG} AI 역량 전주기 육성계획\n` +
       `2. ${course.purpose}\n\n` +
       `  가. 교 육 명: ${course.title}\n` +
       `  나. 교육주제: ${course.topic} (${course.required ? '필수이수' : '자율선택'})\n` +
@@ -856,7 +857,9 @@
           // 박선하 사무관 하반기: 상반기 교육 3과정 수료 후 심화(75.0점)로 성장! (단, 프롬프트 설계 Q4=3, 데이터 활용 Q6=3 보완 필요)
           answersH2 = { Q1: 5, Q2: 4, Q3: 5, Q4: 3, Q5: 4, Q6: 3, Q7: 5 };
         } else {
-          const growthBoost = compCnt > 0 ? Math.min(0.95, 0.38 + compCnt * 0.22) : 0.06;
+          // ※ 수료자 점수를 일부러 더 올리는 시연용 규칙 — 교육 효과의 근거가 아님. js/config.js SAMPLE_GROWTH_BOOST=false 로 끔
+          const growthBoost = window.AI360Config.SAMPLE_GROWTH_BOOST === false ? 0.06
+            : compCnt > 0 ? Math.min(0.95, 0.38 + compCnt * 0.22) : 0.06;
           answersH2 = {};
           ASSESSMENT_ITEMS.forEach((it, qIdx) => {
             const domainBias = qIdx === 6 ? 0.5 : (qIdx === 3 || qIdx === 5 ? -0.18 : 0.05);

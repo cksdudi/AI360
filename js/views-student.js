@@ -9,6 +9,13 @@
   const { ASSESSMENT_ITEMS, SATISFACTION_ITEMS, getGradeInfo, formatTargetSummary, isEmployeeEligibleForCourse } = window.AI360Seed;
   const Store = window.AI360Store;
   const Charts = window.AI360Charts;
+  // 내 그룹의 필수교육인지
+  const isReq = (c) => window.AI360Req.isReqFor(Store.getSession().employeeId, c);
+  const reqLine = (emp) => {
+    const s = window.AI360Req.status(emp);
+    if (!s.target) return '지정된 필수교육 없음';
+    return `${s.group} ${window.AI360Req.config().groups[s.group].name} · 필수 ${s.total}개 중 ${s.need}개 이상 · 현재 ${s.done}개`;
+  };
 
   let courseFilterMode = 'eligible'; // 'eligible' | 'all'
   let courseTopicFilter = 'ALL';
@@ -34,6 +41,12 @@
         break;
       case 'student-growth':
         renderStudentGrowth(profile, container);
+        break;
+      case 'student-skill':
+        window.AI360Growth.renderSkill(profile, container);
+        break;
+      case 'student-cases':
+        window.AI360Growth.renderCases(profile, container);
         break;
       case 'student-ai-coach':
         window.AI360AIViews.renderStudentCoach(profile, container);
@@ -159,7 +172,7 @@
         <div class="kpi-card">
           <div class="kpi-label">수료 집합교육 과정</div>
           <div class="kpi-value-row">
-            <span class="kpi-value kpi-num-link" data-drill-target="student-growth" title="클릭 시 나의 AI 성장 기록으로 이동합니다">${profile.myCompletions.length}개 과정</span>
+            <span class="kpi-value kpi-num-link" data-drill-target="student-growth" title="클릭 시 AI 성장 여권으로 이동합니다">${profile.myCompletions.length}개 과정</span>
             <span class="kpi-tag">신청 ${profile.myEnrollments.length}건</span>
           </div>
           <div class="kpi-sub">현장 QR 출석 인증 집계</div>
@@ -167,7 +180,7 @@
         <div class="kpi-card">
           <div class="kpi-label">누적 AI 교육시간</div>
           <div class="kpi-value-row">
-            <span class="kpi-value kpi-num-link" data-drill-target="student-growth" title="클릭 시 나의 AI 성장 기록으로 이동합니다">${profile.totalHours}시간</span>
+            <span class="kpi-value kpi-num-link" data-drill-target="student-growth" title="클릭 시 AI 성장 여권으로 이동합니다">${profile.totalHours}시간</span>
             <span class="kpi-tag">권장 12h</span>
           </div>
           <div class="kpi-sub">체계적 이수 관리</div>
@@ -178,7 +191,7 @@
             <span class="kpi-value kpi-num-link ${profile.hasCompletedRequired ? 'text-success' : 'text-danger'}" data-drill-target="student-courses" title="클릭 시 교육 안내 및 신청 화면으로 이동합니다">${profile.hasCompletedRequired ? '이수 완료' : '미이수'}</span>
             <span class="status-dot ${profile.hasCompletedRequired ? 'ok' : 'warn'}"></span>
           </div>
-          <div class="kpi-sub">${profile.hasCompletedRequired ? '필수과정 충족' : '필수 집합교육 수강 필요'}</div>
+          <div class="kpi-sub">${esc(reqLine(emp))}</div>
         </div>
       </div>
 
@@ -308,7 +321,7 @@
               <tbody>
                 ${upcomingEnrolled.map(({ course, completed, satDone }) => `
                   <tr>
-                    <td><strong>${esc(course.title)}</strong> ${course.required ? '<span class="req-badge">필수</span>' : ''}</td>
+                    <td><strong>${esc(course.title)}</strong> ${isReq(course) ? '<span class="req-badge">필수</span>' : ''}</td>
                     <td><span class="topic-chip">${esc(course.topic)}</span></td>
                     <td>${esc(course.date)} ${esc(course.startTime)}~${esc(course.endTime)} (${course.hours}h)</td>
                     <td>${esc(course.place)}</td>
@@ -431,7 +444,7 @@
               <div class="course-card-top">
                 <div>
                   <span class="topic-chip">${esc(c.topic)}</span>
-                  ${c.required ? '<span class="req-badge">필수교육</span>' : '<span class="opt-badge">선택</span>'}
+                  ${isReq(c) ? '<span class="req-badge">필수교육</span>' : '<span class="opt-badge">선택</span>'}
                 </div>
                 <span class="status-badge">${esc(Store.statusLabel(c.status))}</span>
               </div>
@@ -798,52 +811,14 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <span class="section-eyebrow">누적 학습 &amp; 역량 변화 포트폴리오</span>
-          <h1 class="page-title">나의 AI 성장 기록</h1>
-          <p class="page-desc">회차별 역량 변화 · 교육 이력</p>
+          <span class="section-eyebrow">교육 · 진단 · 활용사례를 한 장에</span>
+          <h1 class="page-title">AI 성장 여권</h1>
+          <p class="page-desc">내가 무엇을 얻었고, 다음에 무엇을 하면 좋은지</p>
         </div>
+        <div class="head-actions"><button class="btn btn-outline" data-passport-print>🖨️ 여권 인쇄 / PDF</button></div>
       </div>
 
-      <!-- 회차 간 영역별 점수 비교표 -->
-      <div class="card mb-16">
-        <div class="card-header">
-          <h3>진단 회차 간 7개 영역별 변화 분석</h3>
-          <span class="badge-subtle">상반기 vs 하반기 역량 성장</span>
-        </div>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>문항</th>
-                <th>역량 영역</th>
-                <th>2026 상반기</th>
-                <th>2026 하반기</th>
-                <th>변화폭 (Δ)</th>
-                <th>연계 추천 주제</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${ASSESSMENT_ITEMS.map((it) => {
-                const v1 = profile.h1 ? profile.h1.domainScores[it.id] : null;
-                const v2 = profile.h2 ? profile.h2.domainScores[it.id] : null;
-                const diff = v1 !== null && v2 !== null ? v2 - v1 : null;
-                return `
-                  <tr>
-                    <td><strong>${esc(it.id)}</strong></td>
-                    <td>${esc(it.domain)}</td>
-                    <td>${v1 !== null ? v1 + '점' : '-'}</td>
-                    <td><strong>${v2 !== null ? v2 + '점' : '미응답'}</strong></td>
-                    <td class="${diff > 0 ? 'text-success font-bold' : diff < 0 ? 'text-danger' : ''}">
-                      ${diff !== null ? (diff > 0 ? `+${diff}점 ▲` : diff < 0 ? `${diff}점 ▼` : '0점 -') : '-'}
-                    </td>
-                    <td><span class="topic-chip">${esc(it.mappedTopics[0])}</span></td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      ${window.AI360Growth.passportHTML(profile)}
 
       <!-- 신청·수료 이력 -->
       <div class="card">
@@ -872,7 +847,7 @@
                     <td>${esc(c.date)}</td>
                     <td><strong>${esc(c.title)}</strong></td>
                     <td><span class="topic-chip">${esc(c.topic)}</span></td>
-                    <td>${c.required ? '<span class="req-badge">필수</span>' : '선택'}</td>
+                    <td>${isReq(c) ? '<span class="req-badge">필수</span>' : '선택'}</td>
                     <td>${att ? `${esc(att.checkedAt)} <small>(${esc(att.method)})</small>` : '-'}</td>
                     <td>${comp ? '<span class="enrolled-chip">수료 완료</span>' : `<span class="badge-subtle">신청(${esc(en.channel)})</span>`}</td>
                     <td><strong>${comp ? comp.hours + '시간' : '-'}</strong></td>
@@ -886,6 +861,7 @@
       </div>
     `;
 
+    window.AI360Growth.bindPassport(container, profile);
     container.querySelectorAll('[data-sat-now]').forEach((b) => {
       b.addEventListener('click', () => {
         window.AI360App.openQRSimulatorModal(b.dataset.satNow, 'satisfaction');

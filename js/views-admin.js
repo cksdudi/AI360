@@ -1081,7 +1081,7 @@
     return `
       <div class="official-doc-sheet">
         <div class="doc-sample-watermark">[시연용 샘플 공문서 · 실제 행정문서 아님]</div>
-        <div class="doc-header-org">산 업 통 상 부</div>
+        <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
         <div class="doc-sub-meta">
           <span>문서번호: ${esc(plan.docNo)}</span>
           <span>시행일자: ${esc(course.applyStart)}</span>
@@ -1156,7 +1156,7 @@
     return `
       <div class="official-doc-sheet">
         <div class="doc-sample-watermark">[시연용 샘플 결과보고서 · 가상 샘플 수치]</div>
-        <div class="doc-header-org">산 업 통 상 부</div>
+        <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
         <div class="doc-sub-meta">
           <span>문서번호: ${esc(report.docNo)}</span>
           <span>보고일자: ${esc(course.date)}</span>
@@ -1702,6 +1702,7 @@
             <label class="${c.required ? '' : 'on'}"><input type="radio" name="required" value="no" ${c.required ? '' : 'checked'}> 선택교육</label>
             <label class="${c.required ? 'on' : ''}"><input type="radio" name="required" value="yes" ${c.required ? 'checked' : ''}> 📌 필수교육</label>
           </div>
+          <div id="ce-reqg" ${c.required ? '' : 'hidden'}>${window.AI360Req.pickerHTML(c.required ? window.AI360Req.reqGroupsOf(c) : window.AI360Req.defaultGroups(c), 'reqg')}</div>
         </div>
         <div><label class="form-label">주제</label><select name="topic" class="form-select">${TOPICS.map((t) => `<option ${t === c.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
         <div><label class="form-label">일자 *</label><input type="date" name="date" required class="form-input" value="${esc(c.date)}"></div>
@@ -1722,6 +1723,7 @@
     const form = modalEl.querySelector('#course-edit-form');
     form.querySelectorAll('input[name="required"]').forEach((r) => r.addEventListener('change', () => {
       form.querySelectorAll('.cr-req-seg label').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+      form.querySelector('#ce-reqg').hidden = form.elements.required.value !== 'yes';
     }));
     const updHours = () => {
       const h = window.AI360Utils.calcDurationHours(form.elements.startTime.value, form.elements.endTime.value);
@@ -1733,7 +1735,7 @@
       e.preventDefault();
       const fd = new FormData(form);
       const res = Store.updateCourse(c.id, {
-        title: fd.get('title'), required: fd.get('required') === 'yes', topic: fd.get('topic'),
+        title: fd.get('title'), required: fd.get('required') === 'yes', reqGroups: fd.getAll('reqg'), topic: fd.get('topic'),
         date: fd.get('date'), startTime: fd.get('startTime'), endTime: fd.get('endTime'),
         place: fd.get('place'), capacity: Number(fd.get('capacity')), targetType: fd.get('targetType'),
         applyStart: fd.get('applyStart'), applyEnd: fd.get('applyEnd'),

@@ -1,7 +1,7 @@
 /**
  * AI 360 — 360° 순환 구조 · 필요성→효과 · 확장성 (플랫폼 소개용 공통 모듈)
  * - 360°의 세 가지 의미: ① 전주기(담당자 8단계 업무 자동화) ② 순환(결과가 다음 교육의 근거로) ③ 전방위(5단계 권한 시점)
- * - 역량 향상 효과는 고정 숫자가 아니라 현재 데이터(진단 2회차 × 수료 이력)로 매번 계산
+ * - 교육 전후 역량 변화는 js/metrics.js 의 비교집단 분석을 그대로 사용
  */
 (function () {
   'use strict';
@@ -25,40 +25,14 @@
   ];
 
   /* ---------------- 2. 역량 향상 효과 (실데이터 계산) ---------------- */
+  // 계산은 js/metrics.js effect() 한 곳에서 — 같은 사람의 교육 전후 점수를 비교집단과 견줌
   function growth() {
-    const d = Store.getDB();
-    const rounds = d.assessment_rounds || [];
-    if (rounds.length < 2) return null;
-    const r1 = rounds[rounds.length - 2].id;
-    const r2 = rounds[rounds.length - 1].id;
-    const byEmp = {};
-    d.assessment_responses.forEach((r) => {
-      if (r.roundId !== r1 && r.roundId !== r2) return;
-      (byEmp[r.employeeId] = byEmp[r.employeeId] || {})[r.roundId] = r;
-    });
-    const groups = { 2: [], 1: [], 0: [] };
-    Object.keys(byEmp).forEach((empId) => {
-      const v = byEmp[empId];
-      if (!v[r1] || !v[r2]) return;
-      const until = v[r2].submittedAt || '9999';
-      const n = d.completions.filter((c) => c.employeeId === empId && (c.completedAt || '') <= until).length;
-      groups[Math.min(2, n)].push([Number(v[r1].totalScore), Number(v[r2].totalScore)]);
-    });
-    const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+    const E = window.AI360Metrics.effect();
+    if (!E || !E.trainedN || !E.compareN) return null;
     const r = (x) => Math.round(x * 10) / 10;
-    const mk = (label, a) => ({ label, n: a.length, before: r(avg(a.map((x) => x[0]))), after: r(avg(a.map((x) => x[1]))), delta: r(avg(a.map((x) => x[1] - x[0]))) });
-    const rows = [mk('2과정 이상 수료군', groups[2]), mk('1과정 수료군', groups[1]), mk('미수료군 (교육 미참가)', groups[0])];
-    const done = groups[2].concat(groups[1]);
-    const doneDelta = r(avg(done.map((x) => x[1] - x[0])));
-    const noneDelta = rows[2].delta;
-    return {
-      rows,
-      roundLabels: [rounds[rounds.length - 2].title || r1, rounds[rounds.length - 1].title || r2],
-      doneN: done.length,
-      doneDelta,
-      noneDelta,
-      gap: r(doneDelta - noneDelta)
-    };
+    const [a, b, c] = E.rows;
+    const doneDelta = r((a.delta * a.n + b.delta * b.n) / E.trainedN);
+    return { rows: E.rows, roundLabels: [E.pre.title, E.post.title], doneN: E.trainedN, doneDelta, noneDelta: c.delta, gap: r(doneDelta - c.delta), verdict: E.verdict };
   }
 
   function savingSummary() {
@@ -101,7 +75,7 @@
         who: '교육생', icon: '🎓', nav: 'student-ai-coach',
         problem: '교육 일정 · 신청 · 이수시간 · 교재를 확인하려면 담당자에게 따로 문의해야 하고, 신청 · 진단 · 이수 · 만족도가 따로 운영되어 나에게 맞는 교육을 찾기 어려움',
         solve: 'AI 교육 도우미가 본인 데이터로 문의에 즉시 답하고 신청까지 처리, 신청 · 출석 · 만족도는 휴대폰 QR 하나로, 진단 결과로 맞춤 과정 추천',
-        effect: g ? `문의 대기 없이 즉시 확인 · 수료자 역량 <b>+${g.doneDelta}점</b> (미수료 +${g.noneDelta}점, 진단 2회차 실데이터 계산)` : '문의 대기 없이 즉시 확인 · 진단 → 교육 → 재진단 성장 추이 확인'
+        effect: g ? `문의 대기 없이 즉시 확인 · 진단 → 교육 → 재진단 성장 확인 <small>(수료군 ${g.doneDelta >= 0 ? '+' : ''}${g.doneDelta}점 · 비교집단 ${g.noneDelta >= 0 ? '+' : ''}${g.noneDelta}점${g.verdict.lv === 'sample' ? ', 가상데이터' : ''})</small>` : '문의 대기 없이 즉시 확인 · 진단 → 교육 → 재진단 성장 추이 확인'
       },
       {
         who: CFG.ORG_NAME, icon: '🏛️', nav: 'admin-ai-report',

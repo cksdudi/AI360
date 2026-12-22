@@ -179,6 +179,8 @@
     const s = Store.getSession();
     if (s.createRct) { loadFromRecruitment(s.createRct); s.createRct = null; }
     if (s.insMore) { state.insMoreOpen = true; s.insMore = false; }
+    // 역량 히트맵의 [이 주제로 교육 만들기] — 주제를 미리 채움
+    if (s.createTopic) { state.create.topic = s.createTopic; state.create.topicTouched = true; s.createTopic = null; }
     const f = state.create;
     const pool = db().instructors || [];
     const recs = openRecs();
@@ -216,7 +218,8 @@
                 <label class="${f.required ? '' : 'on'}"><input type="radio" name="cr-required" value="no" ${f.required ? '' : 'checked'}> 선택교육</label>
                 <label class="${f.required ? 'on' : ''}"><input type="radio" name="cr-required" value="yes" ${f.required ? 'checked' : ''}> 📌 필수교육</label>
               </div>
-              <small class="text-muted">필수교육은 목록·현황·보고서에 「필수」로 표시되고 필수교육 이수율에 반영됩니다.</small>
+              ${f.required ? window.AI360Req.pickerHTML(f.reqGroups && f.reqGroups.length ? f.reqGroups : window.AI360Req.defaultGroups({ targetType: f.target }), 'cr-reqg') : ''}
+              <small class="text-muted">필수교육은 고른 그룹의 이수율에만 반영됩니다.</small>
             </div>
             <div>
               <span class="form-label">강사 <b class="req-star">*</b></span>
@@ -913,6 +916,7 @@
     c.date = q('#cr-date').value;
     c.confirmed = !!q('#cr-confirmed')?.checked;
     c.topic = q('#cr-topic').value;
+    const targetChanged = c.target !== q('#cr-target').value;
     c.target = q('#cr-target').value;
     c.startTime = q('#cr-start').value || c.startTime;
     c.endTime = q('#cr-end').value || c.endTime;
@@ -921,6 +925,8 @@
     c.hasMaterials = !!q('#cr-mat')?.checked;
     const rq = container.querySelector('input[name="cr-required"]:checked');
     if (rq) c.required = rq.value === 'yes';
+    if (targetChanged) c.reqGroups = null; // 신청 대상이 바뀌면 필수 대상 그룹을 다시 추천
+    else if (container.querySelector('input[name="cr-reqg"]')) c.reqGroups = window.AI360Req.readPicker(container, 'cr-reqg');
     // 강사 칸: 강사풀과 일치하면 연결, 아니면 자유 입력
     const raw = q('#cr-ins').value.trim();
     const hit = (db().instructors || []).find((x) => raw === `${x.name} (${x.org})` || raw === x.name);
@@ -993,7 +999,7 @@
       title: f.title, purpose: purposeLine, targetType: f.target, topic: f.topic,
       instructorName: ins ? ins.name : f.insFree, instructorOrg: ins ? ins.org : '', instructorTitle: ins ? ins.title : '전문강사',
       date: f.date, startTime: f.startTime, endTime: f.endTime, place: f.place, capacity: f.capacity,
-      applyStart: Store.nowStr().slice(0, 10), applyEnd: f.date, required: !!f.required, allowWalkIn: true, hasMaterials: f.hasMaterials
+      applyStart: Store.nowStr().slice(0, 10), applyEnd: f.date, required: !!f.required, reqGroups: f.reqGroups || [], allowWalkIn: true, hasMaterials: f.hasMaterials
     });
     course.instructorConfirmed = !!f.confirmed;
     // 섭외 이력 연결 — 별도 단계 없이 교육 등록과 함께 기록
@@ -1024,6 +1030,7 @@
     const rerender = () => renderInstructors(container);
     q('#cr-edit-open')?.addEventListener('click', () => { const id = q('#cr-edit-pick')?.value; if (id) window.AI360AdminViews.openCourseEditModal(id); });
     // 값이 바뀌는 순간(포커스를 옮길 때) 저장 + 필요하면 계획서 자동 작성
+    container.querySelector('#cr-target')?.addEventListener('change', () => { if (state.create.required) { readCreateForm(container); rerender(); } });
     container.querySelectorAll('input[name="cr-required"]').forEach((r) => r.addEventListener('change', () => { readCreateForm(container); rerender(); }));
     ['#cr-title', '#cr-date', '#cr-ins', '#cr-topic', '#cr-target', '#cr-start', '#cr-end', '#cr-place', '#cr-cap', '#cr-confirmed', '#cr-mat'].forEach((id) => {
       q(id)?.addEventListener('change', async () => {
@@ -1051,7 +1058,7 @@
       return `
         <div class="official-doc-sheet">
           <div class="doc-sample-watermark">[시연용 샘플 · AI 초안 기반]</div>
-          <div class="doc-header-org">산 업 통 상 부</div>
+          <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
           <div class="doc-sub-meta"><span>작성: ${DEPT_NAME}</span><span>작성일: ${esc(Store.nowStr().slice(0, 10))}</span></div>
           <h1 class="doc-main-title">${esc(lines[0] || '교육계획서')}</h1>
           <div class="ai-doc-body">${AI.renderText(lines.slice(1).join('\n'))}</div>
@@ -1131,6 +1138,7 @@
       satAvg: Math.round(satAvg * 100) / 100,
       growth,
       growthSample: pairs.length,
+      growthIsSample: pairs.some((r) => r.source !== 'actual'),
       topOrg: orgScores[0] || null,
       lowOrg: orgScores[orgScores.length - 1] || null,
       weakDomain,
@@ -1223,7 +1231,7 @@
       return `
         <div class="official-doc-sheet">
           <div class="doc-sample-watermark">[시연용 샘플 · AI 초안 기반 · 가상 수치]</div>
-          <div class="doc-header-org">산 업 통 상 부</div>
+          <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
           <div class="doc-sub-meta"><span>작성: 정보관리담당관</span><span>작성일: ${esc(Store.nowStr().slice(0, 10))}</span></div>
           <h1 class="doc-main-title">${esc(title)}</h1>
           <div class="ai-doc-body">${AI.renderText(lines.slice(1).join('\n'))}</div>
@@ -1650,6 +1658,7 @@
    * [교육생] AI 학습 코치
    * ========================================================================= */
   function buildLearningPath(profile) {
+    if (window.AI360Curate) return window.AI360Curate.path(profile);
     const d = db();
     const emp = profile.emp;
     const done = new Set(profile.myCompletions.map((c) => c.courseId));
