@@ -1100,6 +1100,6 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  window.AI360Assistant = { SUGGEST, mount: () => { toggleDrawer(false); renderAll(); }, recentHTML, renderPage, ask: handle, open: () => toggleDrawer(true), stats,
+  window.AI360Assistant = { SUGGEST, mount: () => { toggleDrawer(false); renderAll(); }, recentHTML, renderPage, ask: handle, open: () => toggleDrawer(true), close: () => toggleDrawer(false), stats,
     _debug: { scoreIntents: (t, stu) => scoreIntents(t, stu ? STU_INTENTS : INTENTS).slice(0, 3).map((x) => `${x.it.id}:${x.sc}`), extractPerson, state, ctxBox } };
 })();

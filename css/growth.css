@@ -132,3 +132,14 @@
   .gx-review-list > div { flex-direction: column; }
   .gx-heat-table tbody th { min-width: 110px; }
 }
+
+/* AI 모델별 설치 · 연결 방법 */
+.gx-guide li { margin-bottom: 9px; }
+.gx-guide-tags { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.gx-guide-note { font-size: 13px; line-height: 1.7; }
+.gx-cmd { display: inline-flex; align-items: center; gap: 6px; margin: 3px 4px; vertical-align: middle; }
+.gx-cmd code { background: #0f172a; color: #e2e8f0; border-radius: 6px; padding: 4px 9px; overflow-wrap: anywhere; }
+.gx-req-chk { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; width: auto; padding: 9px 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: #fff; font-weight: 700; cursor: pointer; }
+.gx-req-chk:has(input:checked) { border-color: #dc2626; background: #fef2f2; color: #b91c1c; }
+.gx-req-chk input { width: 17px; height: 17px; }
+.data-table thead th.text-center { text-align: center; }

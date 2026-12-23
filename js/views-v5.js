@@ -573,7 +573,7 @@
             const s = Store.getCourseSummary(c.id);
             const stage = EDU_FLOW.find((x) => x.id === stageMenuForCourse(c));
             return `<tr>
-              <td class="nowrap">${esc(c.date)}</td><td><strong>${esc(c.title)}</strong>${c.required ? ' <span class="req-badge">필수</span>' : ''} <button class="btn btn-xs btn-outline ls-edit" data-ls-edit="${esc(c.id)}" title="교육명 · 교육 구분 · 일자 등 수정">✏️ 수정</button><br><small class="text-muted">${esc(c.code || c.id)} · ${esc(c.place)}</small></td>
+              <td class="nowrap">${esc(c.date)}</td><td><strong>${esc(c.title)}</strong>${c.required ? ' <span class="req-badge">필수</span>' : ''} <button class="btn btn-xs btn-outline ls-edit" data-ls-edit="${esc(c.id)}" title="교육명 · 필수교육 여부 · 일자 등 수정">✏️ 수정</button><br><small class="text-muted">${esc(c.code || c.id)} · ${esc(c.place)}</small></td>
               <td><span class="topic-chip-xs">${esc(c.topic)}</span></td><td class="nowrap">${esc(c.instructorName)}</td>
               <td class="text-center">${s.enrollList.length}</td><td class="text-center">${s.completeList.length}</td><td class="text-center">${s.satList.length ? s.satOverallAvg : '-'}</td>
               <td><button class="btn btn-xs btn-outline" data-ls-stage="${esc(stage.id)}" data-cid="${esc(c.id)}">${stage.no}. ${esc(stage.label)} →</button><br><small class="text-muted">${esc(L(c.status))}</small></td>

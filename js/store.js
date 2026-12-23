@@ -229,6 +229,20 @@
     saveSession(true);
   }
 
+  // 브라우저 뒤로 · 앞으로용 화면 상태 (한 번만 쓰는 신호값은 제외)
+  const NAV_ONCE = ['openAssistant', 'createTopic', 'createRct', 'insMore', 'scrollAna'];
+  function getNavSnapshot() {
+    const s = JSON.parse(JSON.stringify(session));
+    NAV_ONCE.forEach((k) => { delete s[k]; });
+    return s;
+  }
+  function restoreNavSnapshot(snap) {
+    if (!snap || !snap.role || !getEmployeeById(snap.employeeId)) return;
+    Object.keys(session).forEach((k) => { delete session[k]; });
+    Object.assign(session, JSON.parse(JSON.stringify(snap)));
+    saveSession(true);
+  }
+
   function getDefaultMenuForSession() {
     if (session.role === 'student' || session.viewMode === 'personal') {
       return 'student-dashboard';
@@ -612,7 +626,7 @@
       applyStart: input.applyStart,
       applyEnd: input.applyEnd,
       required: Boolean(input.required),
-      reqGroups: input.required && Array.isArray(input.reqGroups) ? input.reqGroups.slice() : [], // 필수 대상 그룹 (비어 있으면 신청 대상 직급의 그룹)
+      reqGroups: input.required && Array.isArray(input.reqGroups) ? input.reqGroups.slice() : [], // 필수교육의 교육대상 구분 T 전체 · E 간부 · L AI리더 · O 기타 (비어 있으면 신청 대상에 맞춤)
       allowWalkIn: input.allowWalkIn !== false,
       completionRule: input.completionRule || '현장 QR 출석 인증',
       status: '신청 중',
@@ -781,7 +795,7 @@
     if (!hours) return { ok: false, message: '종료 시간이 시작 시간보다 늦어야 합니다.' };
     const activeEnroll = db.enrollments.filter((e) => e.courseId === courseId && e.status === 'active').length;
     if ('capacity' in p && Number(p.capacity) < activeEnroll) return { ok: false, message: `정원은 현재 신청 인원(${activeEnroll}명)보다 적게 줄일 수 없습니다.` };
-    if (p.required && Array.isArray(p.reqGroups) && !p.reqGroups.length) return { ok: false, message: '필수교육은 대상 그룹을 1개 이상 고르세요.' };
+    if (p.required && Array.isArray(p.reqGroups) && !p.reqGroups.length) return { ok: false, message: '필수교육이면 교육대상 구분을 1개 이상 고르세요.' };
     const applyStart = str(p.applyStart || course.applyStart);
     const applyEnd = str(p.applyEnd || course.applyEnd);
     if (applyStart && applyEnd && applyStart > applyEnd) return { ok: false, message: '신청 마감일이 신청 시작일보다 빠릅니다.' };
@@ -811,7 +825,7 @@
     let fixedComp = 0;
     if (before.hours !== course.hours) db.completions.forEach((c) => { if (c.courseId === courseId) { c.hours = course.hours; fixedComp++; } });
 
-    const LB = { reqGroups: '필수 대상 그룹', title: '교육명', purpose: '목적', topic: '주제', targetType: '대상', instructorName: '강사', instructorOrg: '강사 소속', date: '일자', place: '장소', startTime: '시작', endTime: '종료', hours: '이수시간', applyStart: '신청 시작', applyEnd: '신청 마감', capacity: '정원', required: '교육 구분' };
+    const LB = { reqGroups: '교육대상 구분', title: '교육명', purpose: '목적', topic: '주제', targetType: '대상', instructorName: '강사', instructorOrg: '강사 소속', date: '일자', place: '장소', startTime: '시작', endTime: '종료', hours: '이수시간', applyStart: '신청 시작', applyEnd: '신청 마감', capacity: '정원', required: '교육 구분' };
     addAuditLog('교육 정보 수정', `관리자 — 「${course.title}」(${course.id}) ${changed.map((k) => LB[k] || k).join('·')} 수정${fixedComp ? ` · 수료 ${fixedComp}명 인정시간 ${course.hours}시간으로 정정` : ''}`);
     saveDB(true);
     return { ok: true, changed, fixedComp, noticeSent: !!course.noticeSent, message: `「${course.title}」 교육 정보를 수정했습니다.` };
@@ -1134,7 +1148,10 @@
       };
     }
 
-    const hasGroup = /^그룹/.test(header[6] || ''); // (선택) 7번째 열 「그룹」 — A·B·C 직접 지정, 빈칸이면 직급으로 자동
+    // (선택) 7번째 열부터 전체 · 간부 · AI리더 · 기타 — O 해당 / X 해당 없음 / 빈칸은 자동
+    const FLAG_COL = { 전체: 'T', 간부: 'E', AI리더: 'L', 기타: 'O' };
+    const flagCols = header.map((h, i) => [FLAG_COL[String(h || '').replace(/\s/g, '')], i]).filter((x) => x[0] && x[1] >= 6);
+    const hasGroup = flagCols.length > 0;
     const validRanks = new Set(['과장', '서기관', '사무관', '주무관']);
     const existingByKey = new Map();
     db.employees.forEach((e) => {
@@ -1150,7 +1167,7 @@
     for (let r = 1; r < rowsArray.length; r++) {
       const row = rowsArray[r];
       if (!row || row.every((cell) => !String(cell || '').trim())) continue;
-      const [seqStr, org, rawBureauInput, dept, rank, name, groupInput] = row.map((c) => String(c ?? '').trim());
+      const [seqStr, org, rawBureauInput, dept, rank, name] = row.map((c) => String(c ?? '').trim());
       const rowNum = r + 1;
 
       if (!org || !dept || !rank || !name) {
@@ -1162,9 +1179,16 @@
         continue;
       }
 
-      const group = hasGroup ? (groupInput || '').toUpperCase() : '';
-      if (group && !['A', 'B', 'C'].includes(group)) {
-        errors.push({ rowNum, reason: `그룹은 A · B · C 중 하나로 입력 ('${groupInput}')`, raw: row.slice(0, 7) });
+      const group = {}; let badFlag = '';
+      flagCols.forEach(([k, i]) => {
+        const v = String(row[i] ?? '').trim().toUpperCase();
+        if (!v) group[k] = null;
+        else if (['O', '○', 'Y', '1', 'V', '✓', '해당'].includes(v)) group[k] = true;
+        else if (['X', '×', 'N', '0', '-', '해당없음'].includes(v)) group[k] = false;
+        else badFlag = v;
+      });
+      if (badFlag) {
+        errors.push({ rowNum, reason: `전체 · 간부 · AI리더 · 기타는 O 또는 X로 입력 ('${badFlag}')`, raw: row.slice(0, 10) });
         continue;
       }
 
@@ -1265,7 +1289,7 @@
   function applyRosterUpload(preview, mode) {
     if (!preview || !preview.ok) return { ok: false, message: '유효한 미리보기 결과가 없습니다.' };
 
-    const assigned = []; // [직원 id, 그룹]
+    const assigned = []; // [직원 id, 구분별 해당 여부]
     if (mode === 'replace') {
       db.employees = preview.items.map((it, idx) => ({
         id: it.matchedId || `EMP-U${String(idx + 1).padStart(4, '0')}`,
@@ -1345,6 +1369,8 @@
     switchRole,
     setViewMode,
     setActiveMenu,
+    getNavSnapshot,
+    restoreNavSnapshot,
     getManagerUnitForEmployee,
     filterEmployeesByScope,
     getActiveRound,

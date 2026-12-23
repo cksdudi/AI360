@@ -23,7 +23,7 @@
       "type": "object",
       "required": ["reqRule", "rateBasis", "minGroup"],
       "properties": {
-        "reqRule": { "type": "string", "maxLength": 60, "description": "그룹별 필수교육 이수 기준. 예: A:2,B:1,C:1 (all 은 종료된 필수교육 전부)" },
+        "reqRule": { "type": "string", "maxLength": 60, "description": "교육대상 구분별 필수교육 이수 기준. T 전체, E 간부, L AI리더, O 기타. 예: T:1,E:2,L:2,O:1 (all 은 종료된 필수교육 전부)" },
         "rateBasis": { "enum": ["all", "ended"], "description": "수료율 분모: all 전체 신청, ended 종료 과정 신청" },
         "minGroup": { "type": "integer", "minimum": 3 }
       }

@@ -447,6 +447,7 @@
   /* =========================================================================
    * 1. AI 360 플랫폼 핵심 특장점 소개 페이지 렌더링
    * ========================================================================= */
+  let introTimeOpen = false; // 단계별 업무시간 펼침 상태 (뒤로 돌아와도 유지)
   function renderPlatformIntro(container) {
     const SV = (window.AI360V5 && window.AI360V5.SAVING) || [];
     const before = SV.reduce((x, r) => x + r[2], 0);
@@ -487,13 +488,13 @@
             <p class="intro-hero-desc">DB와 AI 모델 위에서, 세 AI 비서가 교육 업무를 처리합니다.</p>
             <div class="ix-stat-row">
             <div class="intro-hero-stats">
-              <div class="intro-stat-item s1" id="ix-time-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="ix-time-panel" title="단계별 업무시간 보기"><div class="intro-stat-num">업무시간 단축 <span class="is-pct">▼${pct}%</span></div><div class="intro-stat-lbl">교육 1과정 ${h(before)}h → ${h(after)}h</div><button type="button" class="is-svc is-link" data-intro-nav="admin-home" title="AI 업무 에이스 — 홈 · 오늘 할 일로 이동">🦾 AI 업무 에이스 →</button><span class="is-more">단계별 보기 ▾</span></div>
-              <div class="intro-stat-item s2"><div class="intro-stat-num">스마트 교육관리</div><div class="intro-stat-lbl">수료현황 분석 · 묻는 대로 보고서</div><button type="button" class="is-svc is-link" data-intro-nav="admin-edu-status" title="AI 분석가 — 분석 · 보고로 이동">🔎 AI 분석가 →</button></div>
-              <div class="intro-stat-item s3"><div class="intro-stat-num">AI 역량 제고</div><div class="intro-stat-lbl">역량진단 → 맞춤 학습경로</div><button type="button" class="is-svc is-link" data-intro-nav="admin-comp-status" title="AI 역량 코치 — 연간 업무(역량진단)로 이동">🧑‍🏫 AI 역량 코치 →</button></div>
-              <div class="intro-stat-item s4" role="button" tabindex="0" data-intro-nav="admin-assistant" title="AI 업무비서 열기"><div class="intro-stat-num">묻는 대로 답변</div><div class="intro-stat-lbl">업무 명령 · 데이터 · 사용법, 모델 없이도</div><span class="is-svc">🤖 AI 업무비서</span></div>
+              <div class="intro-stat-item s1 is-card" data-intro-nav="admin-home" title="AI 업무 에이스 — 홈 · 오늘 할 일로 이동"><div class="intro-stat-num">업무시간 단축 <button type="button" class="is-pct" id="ix-time-toggle" aria-expanded="${introTimeOpen}" aria-controls="ix-time-panel" title="단계별 업무시간 보기 · 접기">▼${pct}%<i aria-hidden="true">${introTimeOpen ? '▴' : '▾'}</i></button></div><div class="intro-stat-lbl">교육 1과정 ${h(before)}h → ${h(after)}h</div><button type="button" class="is-svc is-link">🦾 AI 업무 에이스 →</button></div>
+              <div class="intro-stat-item s2 is-card" data-intro-nav="admin-edu-status" title="AI 분석가 — 분석 · 보고로 이동"><div class="intro-stat-num">스마트 교육관리</div><div class="intro-stat-lbl">수료현황 분석 · 묻는 대로 보고서</div><button type="button" class="is-svc is-link">🔎 AI 분석가 →</button></div>
+              <div class="intro-stat-item s3 is-card" data-intro-nav="admin-comp-status" title="AI 역량 코치 — 연간 업무(역량진단)로 이동"><div class="intro-stat-num">AI 역량 제고</div><div class="intro-stat-lbl">역량진단 → 맞춤 학습경로</div><button type="button" class="is-svc is-link">🧑‍🏫 AI 역량 코치 →</button></div>
+              <div class="intro-stat-item s4 is-card" data-intro-nav="admin-assistant" title="AI 업무비서 열기"><div class="intro-stat-num">묻는 대로 답변</div><div class="intro-stat-lbl">업무 명령 · 데이터 · 사용법, 모델 없이도</div><button type="button" class="is-svc is-link">🤖 AI 업무비서 →</button></div>
             </div>
             </div>
-        <div class="card p-20 ix-time-panel" id="ix-time-panel" hidden>
+        <div class="card p-20 ix-time-panel" id="ix-time-panel" ${introTimeOpen ? '' : 'hidden'}>
           <div class="card-header mb-12">
             <div>
               <span class="section-eyebrow">교육 1과정 · 담당자 실무 기준</span>
@@ -561,17 +562,17 @@
     `;
 
     // 이벤트 리스너 연결
+    // ▼% 를 누를 때만 단계별 업무시간을 펼치고, 배너의 나머지 부분은 해당 화면으로 이동
     const tt = container.querySelector('#ix-time-toggle');
     const tp = container.querySelector('#ix-time-panel');
-    const toggleTime = () => {
-      const open = tp.hidden;
-      tp.hidden = !open;
-      tt.setAttribute('aria-expanded', String(open));
-      tt.classList.toggle('open', open);
-      const m = tt.querySelector('.is-more'); if (m) m.textContent = open ? '접기 ▴' : '단계별 보기 ▾';
-    };
-    tt?.addEventListener('click', (ev) => { if (ev.target.closest('[data-intro-nav]')) return; toggleTime(); });
-    tt?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleTime(); } });
+    tt?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      introTimeOpen = tp.hidden;
+      tp.hidden = !introTimeOpen;
+      tt.setAttribute('aria-expanded', String(introTimeOpen));
+      tt.querySelector('i').textContent = introTimeOpen ? '▴' : '▾';
+    });
+    tt?.addEventListener('keydown', (ev) => ev.stopPropagation());
     container.querySelectorAll('[data-intro-nav]').forEach((btn) => {
       btn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); btn.dispatchEvent(new Event('click')); } });
       btn.addEventListener('click', () => {
@@ -1652,6 +1653,43 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
     }, 120);
   }
 
+  /* 브라우저 「뒤로 · 앞으로」 — 화면을 옮길 때마다 이동 기록을 남기고, 되돌아오면 그때의 화면 · 권한 · 스크롤 위치를 복원 */
+  const NAV_TAB = { 'admin-analysis': 'analysisTab', 'admin-annual': 'annualTab', 'admin-settings': 'settingsTab', 'admin-home': 'wsTab' };
+  let navKey = ''; let navTimer = null; let navY = 0; let navRestoring = false;
+  const navKeyOf = (s) => [s.role, s.viewMode, s.activeMenu, s[NAV_TAB[s.activeMenu]] || ''].join('|');
+  function trackNav() {
+    if (navTimer) return;
+    const y = navY; // 옮기기 직전의 스크롤 위치
+    navTimer = setTimeout(() => { // 권한 전환 + 메뉴 이동이 이어서 일어나도 기록은 한 번만
+      navTimer = null;
+      const snap = Store.getNavSnapshot(); const key = navKeyOf(snap);
+      try {
+        if (key === navKey) history.replaceState({ ai360: snap, y: navY }, '');
+        else {
+          history.replaceState(Object.assign({}, history.state, { y }), '');
+          history.pushState({ ai360: snap, y: 0 }, '');
+          navKey = key;
+        }
+      } catch (e) { /* 이동 기록을 쓸 수 없는 환경에서는 기존처럼 동작 */ }
+    }, 0);
+  }
+  function initNav() {
+    const snap = Store.getNavSnapshot(); navKey = navKeyOf(snap);
+    try { history.scrollRestoration = 'manual'; history.replaceState({ ai360: snap, y: 0 }, ''); } catch (e) { return; }
+    Store.subscribe(() => { if (!navRestoring) trackNav(); });
+    window.addEventListener('scroll', () => { navY = window.scrollY; }, { passive: true });
+    window.addEventListener('popstate', (e) => {
+      const st = e.state; if (!st || !st.ai360) return;
+      closeModal();
+      if (window.AI360Assistant && window.AI360Assistant.close) window.AI360Assistant.close();
+      navRestoring = true;
+      try { Store.restoreNavSnapshot(st.ai360); } finally { navRestoring = false; }
+      navKey = navKeyOf(Store.getNavSnapshot());
+      navY = st.y || 0;
+      window.scrollTo({ top: navY, behavior: 'instant' });
+    });
+  }
+
   function checkHashQRDeepLink() {
     const hash = location.hash || '';
     const m = hash.match(/^#qr=(apply|attend|satisfaction):(CRS-\d+)/);
@@ -1663,6 +1701,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
   document.addEventListener('DOMContentLoaded', () => {
     Store.subscribe(renderApp);
     renderApp();
+    initNav();
     checkHashQRDeepLink();
     window.addEventListener('hashchange', checkHashQRDeepLink);
 

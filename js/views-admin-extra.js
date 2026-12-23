@@ -255,12 +255,11 @@
     const db = Store.getDB();
     const Req = window.AI360Req;
     const gCfg = Req.config();
-    const gOf = (e) => Req.groupOf(e, gCfg);
 
     const filtered = db.employees.filter((e) => {
       if (rosterOrgFilter !== 'ALL' && e.org !== rosterOrgFilter) return false;
       if (rosterRankFilter !== 'ALL' && e.rank !== rosterRankFilter) return false;
-      if (rosterGroupFilter !== 'ALL' && (gOf(e).id || '-') !== rosterGroupFilter) return false;
+      if (rosterGroupFilter !== 'ALL' && !Req.flags(e, gCfg)[rosterGroupFilter]) return false;
       if (rosterSearch) {
         const q = rosterSearch.toLowerCase();
         if (!e.name.toLowerCase().includes(q) && !e.dept.toLowerCase().includes(q) && !e.bureau.toLowerCase().includes(q)) return false;
@@ -286,7 +285,7 @@
         <div class="card-header">
           <div>
             <h3>📤 명단 엑셀 업로드 (.xlsx / .csv) 및 사전 검증</h3>
-            <p class="text-muted">필수 컬럼 순서: <code>연번 / 소속기관명 / 실국명 / 부서명(팀명) / 직급명 / 이름</code> · 선택: 7번째 열 <code>그룹</code>(A·B·C, 빈칸은 직급별 자동) (소규모 직속기관은 실국명 <code>-</code> 입력 시 자동 <code>(기관 직속)</code> 처리)</p>
+            <p class="text-muted">필수 컬럼 순서: <code>연번 / 소속기관명 / 실국명 / 부서명(팀명) / 직급명 / 이름</code> · 선택: 7~10번째 열 <code>전체 / 간부 / AI리더 / 기타</code>(O·X, 빈칸은 자동) (소규모 직속기관은 실국명 <code>-</code> 입력 시 자동 <code>(기관 직속)</code> 처리)</p>
           </div>
           <button id="btn-demo-upload-sim" class="btn btn-xs btn-accent">✨ 시연용 샘플 파일(신규 3·변경 2·오류 1) 즉시 검증 체험</button>
         </div>
@@ -312,9 +311,9 @@
           <option value="ALL">전체 직급</option>
           ${['과장', '서기관', '사무관', '주무관'].map((rk) => `<option value="${rk}" ${rosterRankFilter === rk ? 'selected' : ''}>${rk}</option>`).join('')}
         </select>
-        <select id="roster-group-sel" class="form-select" aria-label="교육 그룹">
-          <option value="ALL">전체 그룹</option>
-          ${Req.IDS.map((id) => `<option value="${id}" ${rosterGroupFilter === id ? 'selected' : ''}>${id} ${esc(gCfg.groups[id].name)}</option>`).join('')}
+        <select id="roster-group-sel" class="form-select" aria-label="교육대상 구분">
+          <option value="ALL">모든 구분</option>
+          ${Req.IDS.map((id) => `<option value="${id}" ${rosterGroupFilter === id ? 'selected' : ''}>${Req.NAMES[id]} 해당자</option>`).join('')}
         </select>
         <span class="ml-auto text-muted">검색 결과: <strong>${filtered.length.toLocaleString()}명</strong></span>
       </div>
@@ -323,7 +322,7 @@
         <div class="table-wrap" style="max-height:420px;overflow:auto">
           <table class="data-table">
             <thead>
-              <tr><th>연번</th><th>소속기관명</th><th>실·국명</th><th>부서명(팀명)</th><th>직급명</th><th>이름</th><th>교육 그룹</th></tr>
+              <tr><th>연번</th><th>소속기관명</th><th>실·국명</th><th>부서명(팀명)</th><th>직급명</th><th>이름</th>${Req.IDS.map((id) => `<th class="text-center">${Req.NAMES[id]}</th>`).join('')}</tr>
             </thead>
             <tbody>
               ${filtered.slice(0, 150).map((e) => `
@@ -334,7 +333,7 @@
                   <td>${esc(e.dept)}</td>
                   <td>${esc(e.rank)}</td>
                   <td><button class="link-btn" data-emp-modal="${esc(e.id)}"><strong>${esc(e.name)}</strong></button></td>
-                  <td><select class="form-select select-xs" data-emp-group="${esc(e.id)}" aria-label="${esc(e.name)} 교육 그룹"><option value="">자동 (${gCfg.ranks[e.rank] || '제외'})</option>${Req.IDS.map((id) => `<option value="${id}" ${!gOf(e).auto && gOf(e).id === id ? 'selected' : ''}>${id} ${esc(gCfg.groups[id].name)}</option>`).join('')}</select></td>
+                  ${(() => { const f = Req.flags(e, gCfg); return Req.IDS.map((id) => `<td class="text-center"><label class="gx-chk"><input type="checkbox" data-emp-flag="${id}" data-emp="${esc(e.id)}" ${f[id] ? 'checked' : ''} aria-label="${esc(e.name)} — ${Req.NAMES[id]} 해당"></label></td>`).join(''); })()}
                 </tr>
               `).join('')}
             </tbody>
@@ -347,19 +346,19 @@
     // 양식 다운로드 (PDF p.6 명시: 6개 컬럼 + 예시 3행 엑셀!)
     container.querySelector('#btn-dl-roster-template')?.addEventListener('click', () => {
       const templateRows = [
-        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '그룹'],
-        [1, '산업통상부', '대변인', '홍보담당관', '과장', '성현연', ''],
-        [2, '산업통상부', '대변인', '홍보담당관', '서기관', '최은빈', 'A'],
-        [3, '동부광산안전사무소', '-', '동부광산안전사무소', '주무관', '신정아', '']
+        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '전체', '간부', 'AI리더', '기타'],
+        [1, '산업통상부', '대변인', '홍보담당관', '과장', '성현연', '', '', '', ''],
+        [2, '산업통상부', '대변인', '홍보담당관', '서기관', '최은빈', 'O', 'X', 'O', 'X'],
+        [3, '동부광산안전사무소', '-', '동부광산안전사무소', '주무관', '신정아', '', '', '', '']
       ];
       downloadExcel('AI360_교육대상자_명단양식.xlsx', '명단', templateRows);
-      showToast('표준 명단양식(기본 6열 + 그룹 열, 예시 3행) 엑셀이 다운로드되었습니다.', 'success');
+      showToast('표준 명단양식(기본 6열 + 교육대상 구분 4열, 예시 3행) 엑셀이 다운로드되었습니다.', 'success');
     });
 
     container.querySelector('#btn-dl-full-roster')?.addEventListener('click', () => {
       const rows = [
-        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '그룹'],
-        ...db.employees.map((e) => [e.seq, e.org, e.rawBureau || e.bureau, e.dept, e.rank, e.name, gOf(e).auto ? '' : gOf(e).id])
+        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '전체', '간부', 'AI리더', '기타'],
+        ...db.employees.map((e) => [e.seq, e.org, e.rawBureau || e.bureau, e.dept, e.rank, e.name, ...(() => { const m = gCfg.members[e.id] || {}; return Req.IDS.map((id) => (m[id] === undefined ? '' : m[id] ? 'O' : 'X')); })()])
       ];
       downloadExcel('AI360_전체등록명단_1000명.xlsx', '인원현황', rows);
       showToast('전체 인원 명단 엑셀이 다운로드되었습니다.', 'success');
@@ -415,12 +414,13 @@
       rosterGroupFilter = e.target.value;
       renderAdminRoster(container);
     });
-    container.querySelectorAll('[data-emp-group]').forEach((sel) => sel.addEventListener('change', () => {
-      const e = Store.getEmployeeById(sel.dataset.empGroup);
-      Req.setMembers([[e.id, sel.value || null]]);
-      Store.addAuditLog('교육 그룹 변경', `${e.name} ${e.rank}(${e.dept}) → ${sel.value || '직급별 자동'}`);
-      Store.saveDB(true);
-      showToast(`${e.name} ${e.rank}의 그룹을 바꿨습니다.`, 'success');
+    container.querySelectorAll('[data-emp-flag]').forEach((box) => box.addEventListener('change', () => {
+      const e = Store.getEmployeeById(box.dataset.emp); const id = box.dataset.empFlag;
+      const f = Req.setFlag(e, id, box.checked); // 간부 · AI리더가 바뀌면 「기타」도 함께 달라질 수 있음
+      box.closest('tr').querySelectorAll('[data-emp-flag]').forEach((x) => { x.checked = f[x.dataset.empFlag]; });
+      Store.addAuditLog('교육대상 구분 변경', `${e.name} ${e.rank}(${e.dept}) → ${Req.label(Req.groupsOf(e)) || '해당 없음'}`);
+      Store.saveDB(false);
+      showToast(`${e.name} ${e.rank}: ${Req.label(Req.groupsOf(e)) || '해당 구분 없음'}`, 'success');
     }));
     container.querySelector('#roster-rank-sel')?.addEventListener('change', (e) => {
       rosterRankFilter = e.target.value;

@@ -557,7 +557,7 @@
               <div><small>출석·수료</small><strong>${summary.completeList.length}명</strong></div>
               <div><small>만족도</small><strong>${summary.satOverallAvg || '-'}점</strong></div>
             </div>
-            <button id="btn-edit-course" class="btn btn-sm btn-outline" title="교육명 · 교육 구분 · 일자 · 시간 · 장소 · 정원 · 강사 수정">✏️ 정보 수정</button>
+            <button id="btn-edit-course" class="btn btn-sm btn-outline" title="교육명 · 필수교육 여부 · 일자 · 시간 · 장소 · 정원 · 강사 수정">✏️ 정보 수정</button>
             <button id="btn-delete-course" class="btn btn-sm btn-danger-outline">🗑️ 과정 삭제</button>
           </div>
         </div>` : ''}
@@ -582,7 +582,7 @@
               <div><small>출석·수료</small><strong>${summary.completeList.length}명</strong><span>(${summary.completionRate}%)</span></div>
               <div><small>만족도</small><strong>${summary.satOverallAvg || '-'}점</strong><span>(${summary.satList.length}명)</span></div>
             </div>
-            <button id="btn-edit-course" class="btn btn-sm btn-outline" title="교육명 · 교육 구분 · 일자 · 시간 · 장소 · 정원 · 강사 수정">✏️ 정보 수정</button>
+            <button id="btn-edit-course" class="btn btn-sm btn-outline" title="교육명 · 필수교육 여부 · 일자 · 시간 · 장소 · 정원 · 강사 수정">✏️ 정보 수정</button>
             <button id="btn-delete-course" class="btn btn-sm btn-danger-outline" title="등록된 교육 과정 및 연관 데이터를 안전하게 삭제합니다.">🗑️ 과정 삭제</button>
           </div>
         </div>
@@ -1601,8 +1601,8 @@
           <label class="form-label">필수교육 여부 &amp; 수료 기준</label>
           <div class="time-calc-row">
             <select name="required" class="form-select" style="max-width:140px">
-              <option value="no">선택교육 (아니오)</option>
-              <option value="yes">필수교육 (예)</option>
+              <option value="no">해당 없음</option>
+              <option value="yes">해당 (필수교육)</option>
             </select>
             <input name="completionRule" class="form-input" value="현장 QR 출석 인증">
           </div>
@@ -1697,11 +1697,8 @@
         ${done ? `<div class="col-span-2 ce-note">🎓 수료자 ${done}명이 있습니다. 시간을 바꿔 이수시간이 달라지면 수료자 인정시간도 함께 고쳐집니다.</div>` : ''}
         <div class="col-span-2"><label class="form-label">교육명 *</label><input name="title" required class="form-input" value="${esc(c.title)}"></div>
         <div>
-          <label class="form-label">교육 구분</label>
-          <div class="cr-req-seg" role="radiogroup" aria-label="필수교육 여부">
-            <label class="${c.required ? '' : 'on'}"><input type="radio" name="required" value="no" ${c.required ? '' : 'checked'}> 선택교육</label>
-            <label class="${c.required ? 'on' : ''}"><input type="radio" name="required" value="yes" ${c.required ? 'checked' : ''}> 📌 필수교육</label>
-          </div>
+          <span class="form-label">필수교육 여부</span>
+          <label class="gx-req-chk"><input type="checkbox" name="required" ${c.required ? 'checked' : ''}> 📌 해당 (필수교육)</label>
           <div id="ce-reqg" ${c.required ? '' : 'hidden'}>${window.AI360Req.pickerHTML(c.required ? window.AI360Req.reqGroupsOf(c) : window.AI360Req.defaultGroups(c), 'reqg')}</div>
         </div>
         <div><label class="form-label">주제</label><select name="topic" class="form-select">${TOPICS.map((t) => `<option ${t === c.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
@@ -1721,10 +1718,8 @@
       </form>`;
     const modalEl = window.AI360App.openModal(html, 'modal-lg');
     const form = modalEl.querySelector('#course-edit-form');
-    form.querySelectorAll('input[name="required"]').forEach((r) => r.addEventListener('change', () => {
-      form.querySelectorAll('.cr-req-seg label').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
-      form.querySelector('#ce-reqg').hidden = form.elements.required.value !== 'yes';
-    }));
+    form.elements.required.addEventListener('change', () => { form.querySelector('#ce-reqg').hidden = !form.elements.required.checked; });
+    window.AI360Req.bindExclusive(form.querySelector('#ce-reqg'));
     const updHours = () => {
       const h = window.AI360Utils.calcDurationHours(form.elements.startTime.value, form.elements.endTime.value);
       const el = form.querySelector('#ce-hours'); if (el) el.textContent = h ? `이수시간 ${h}시간` : '⚠️ 종료 시간이 시작 시간보다 늦어야 합니다';
@@ -1735,7 +1730,7 @@
       e.preventDefault();
       const fd = new FormData(form);
       const res = Store.updateCourse(c.id, {
-        title: fd.get('title'), required: fd.get('required') === 'yes', reqGroups: fd.getAll('reqg'), topic: fd.get('topic'),
+        title: fd.get('title'), required: form.elements.required.checked, reqGroups: fd.getAll('reqg'), topic: fd.get('topic'),
         date: fd.get('date'), startTime: fd.get('startTime'), endTime: fd.get('endTime'),
         place: fd.get('place'), capacity: Number(fd.get('capacity')), targetType: fd.get('targetType'),
         applyStart: fd.get('applyStart'), applyEnd: fd.get('applyEnd'),

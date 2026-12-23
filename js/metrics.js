@@ -17,7 +17,7 @@
   const r1 = (x) => Math.round(x * 10) / 10;
   const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   const variance = (a) => { if (a.length < 2) return 0; const m = mean(a); return a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1); };
-  const VERSION = '1.1'; // 1.1: 필수교육 이수율을 그룹별 기준으로 변경
+  const VERSION = '1.2'; // 1.2: 필수교육 이수율을 교육대상 구분(전체 · 간부 · AI리더 · 기타)별 기준으로 변경
 
   /* ---------------- 1. 집계 기준 설정 ---------------- */
   const DEFAULTS = {
@@ -27,9 +27,9 @@
   };
   const config = () => Object.assign({}, DEFAULTS, DB().metricConfig || {});
   function saveConfig(patch) {
-    if (!DB().groupConfig) { const g = window.AI360Req.config(); DB().groupConfig = { groups: g.groups, ranks: g.ranks, members: g.members }; } // 이전 판 필수교육 기준 승계
+    if (!DB().groupConfig) { const g = window.AI360Req.config(); DB().groupConfig = { v: 2, need: g.need, exeRanks: g.exeRanks, members: g.members }; } // 이전 판 필수교육 기준 승계
     const next = Object.assign(config(), patch);
-    delete next.reqRule; // 이전 판 설정 — 이제 그룹별 기준(AI360Req)으로 관리
+    delete next.reqRule; // 이전 판 설정 — 이제 구분별 기준(AI360Req)으로 관리
     next.rateBasis = next.rateBasis === 'ended' ? 'ended' : 'all';
     next.source = next.source === 'actual' ? 'actual' : 'all';
     next.minGroup = Math.max(3, Math.min(30, Math.round(Number(next.minGroup)) || 5));
@@ -49,13 +49,13 @@
   const NATURE_LABEL = { sample: '가상데이터', mixed: '가상 + 화면 입력 혼합', actual: '화면 입력 데이터', none: '데이터 없음' };
 
   /* ---------------- 2. 지표 정의 ---------------- */
-  const reqText = () => `자기 그룹의 필수교육을 그룹 기준만큼 수료한 직원 수 (${window.AI360Req.ruleLabel()})`;
-  const reqDen = '필수교육이 지정된 그룹의 직원 수';
+  const reqText = () => `본인이 해당하는 구분의 필수교육을 기준만큼 수료한 직원 수 (${window.AI360Req.ruleLabel()})`;
+  const reqDen = '들어야 할 필수교육이 있는 직원 수';
   const DEFS = [
     { id: 'M01', group: '교육 투입', name: '교육 참여율', unit: '%', num: '1개 과정 이상 신청한 직원 수', den: '전체 직원 수', basis: '조회 시점 명단', except: '취소한 신청은 제외, 같은 사람의 여러 신청은 1명' },
     { id: 'M02', group: '교육 투입', name: '1인당 교육시간', unit: '시간', num: '수료 인정시간 합계', den: '전체 직원 수', basis: '수료 처리일', except: '같은 과정 중복 수료는 1건만 인정' },
     { id: 'M03', group: '교육 투입', name: '신청 대비 수료율', unit: '%', num: '수료 건수', den: () => (config().rateBasis === 'ended' ? '교육이 끝난 과정의 신청 건수' : '전체 신청 건수 (진행 전 과정 포함)'), basis: '수료 처리일', except: '취소 제외 · 현장 신청 포함 · 같은 사람의 같은 과정은 1건' },
-    { id: 'M04', group: '교육 투입', name: '필수교육 이수율', unit: '%', num: reqText, den: reqDen, basis: '수료 처리일', except: '다른 그룹의 필수교육은 세지 않음 · 같은 교육의 1기·2기는 1개로 인정' },
+    { id: 'M04', group: '교육 투입', name: '필수교육 이수율', unit: '%', num: reqText, den: reqDen, basis: '수료 처리일', except: '해당하지 않는 구분의 필수교육은 세지 않음 · 여러 구분에 해당하면 가장 높은 기준 적용 · 같은 교육의 1기·2기는 1개로 인정' },
     { id: 'M05', group: '역량 향상', name: '진단 응답률', unit: '%', num: '현 회차 응답 직원 수', den: '전체 직원 수', basis: '진행 중 회차(없으면 최근 회차)', except: '재제출은 마지막 응답 1건' },
     { id: 'M06', group: '역량 향상', name: '평균 역량 점수', unit: '점', num: '개인별 최근 진단 점수 합계', den: '진단 경험이 있는 직원 수', basis: '개인별 최근 회차', except: '미진단자는 평균에서 제외(0점 처리 안 함) · 자기평가 점수' },
     { id: 'M07', group: '역량 향상', name: '교육 전후 역량 변화', unit: '점', num: '수료자의 (교육 후 − 교육 전) 점수 합계', den: '두 회차 모두 응답한 기간 내 수료자 수', basis: '최근 2개 회차', except: '같은 사람 · 같은 문항만 비교, 두 회차 사이에 수료한 교육만 인정' },
@@ -139,7 +139,7 @@
     return { headcount: n, compare: cp.length >= cfg.minGroup ? r1(mean(cp.map((p) => p.delta))) : null, metrics: out, domains, grades, assessed: as.length };
   }
 
-  // 필수교육 이수율 — 그룹별 기준은 js/required.js(AI360Req)에서 관리
+  // 필수교육 이수율 — 교육대상 구분별 기준은 js/required.js(AI360Req)에서 관리
   const Req = window.AI360Req;
   function requiredStat(emps, comp) { const r = Req.stat(emps, comp); return { value: r.value, num: r.num, den: r.den }; }
   function requiredDone(emp) { return Req.status(emp).ok; }

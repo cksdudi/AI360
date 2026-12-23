@@ -213,13 +213,10 @@
             <label><span class="form-label">교육명 <b class="req-star">*</b></span><input id="cr-title" class="form-input" value="${esc(f.title)}" placeholder="예: 현업 보고서 자동화를 위한 생성형 AI 실전 과정"></label>
             <label><span class="form-label">일자 <b class="req-star">*</b></span><input id="cr-date" type="date" class="form-input" value="${esc(f.date)}"></label>
             <div>
-              <span class="form-label">교육 구분</span>
-              <div class="cr-req-seg" role="radiogroup" aria-label="필수교육 여부">
-                <label class="${f.required ? '' : 'on'}"><input type="radio" name="cr-required" value="no" ${f.required ? '' : 'checked'}> 선택교육</label>
-                <label class="${f.required ? 'on' : ''}"><input type="radio" name="cr-required" value="yes" ${f.required ? 'checked' : ''}> 📌 필수교육</label>
-              </div>
+              <span class="form-label">필수교육 여부</span>
+              <label class="gx-req-chk"><input type="checkbox" name="cr-required" ${f.required ? 'checked' : ''}> 📌 해당 (필수교육)</label>
               ${f.required ? window.AI360Req.pickerHTML(f.reqGroups && f.reqGroups.length ? f.reqGroups : window.AI360Req.defaultGroups({ targetType: f.target }), 'cr-reqg') : ''}
-              <small class="text-muted">필수교육은 고른 그룹의 이수율에만 반영됩니다.</small>
+              <small class="text-muted">${f.required ? '고른 구분에 해당하는 직원의 이수율에만 반영됩니다.' : '필수교육이면 체크하세요. 체크하면 교육대상 구분을 고를 수 있습니다.'}</small>
             </div>
             <div>
               <span class="form-label">강사 <b class="req-star">*</b></span>
@@ -923,9 +920,9 @@
     c.place = q('#cr-place').value;
     c.capacity = Number(q('#cr-cap').value) || 40;
     c.hasMaterials = !!q('#cr-mat')?.checked;
-    const rq = container.querySelector('input[name="cr-required"]:checked');
-    if (rq) c.required = rq.value === 'yes';
-    if (targetChanged) c.reqGroups = null; // 신청 대상이 바뀌면 필수 대상 그룹을 다시 추천
+    const rq = container.querySelector('input[name="cr-required"]');
+    if (rq) c.required = rq.checked;
+    if (targetChanged) c.reqGroups = null; // 신청 대상이 바뀌면 교육대상 구분을 다시 추천
     else if (container.querySelector('input[name="cr-reqg"]')) c.reqGroups = window.AI360Req.readPicker(container, 'cr-reqg');
     // 강사 칸: 강사풀과 일치하면 연결, 아니면 자유 입력
     const raw = q('#cr-ins').value.trim();
@@ -1030,6 +1027,7 @@
     const rerender = () => renderInstructors(container);
     q('#cr-edit-open')?.addEventListener('click', () => { const id = q('#cr-edit-pick')?.value; if (id) window.AI360AdminViews.openCourseEditModal(id); });
     // 값이 바뀌는 순간(포커스를 옮길 때) 저장 + 필요하면 계획서 자동 작성
+    const pk = container.querySelector('.gx-pick'); if (pk) window.AI360Req.bindExclusive(pk);
     container.querySelector('#cr-target')?.addEventListener('change', () => { if (state.create.required) { readCreateForm(container); rerender(); } });
     container.querySelectorAll('input[name="cr-required"]').forEach((r) => r.addEventListener('change', () => { readCreateForm(container); rerender(); }));
     ['#cr-title', '#cr-date', '#cr-ins', '#cr-topic', '#cr-target', '#cr-start', '#cr-end', '#cr-place', '#cr-cap', '#cr-confirmed', '#cr-mat'].forEach((id) => {
@@ -1461,6 +1459,83 @@
     return satisfactionContext(Store.getCourseSummary(course.id));
   }
 
+  // 프리셋별 설치 · 연결 방법 (AI 모델 연결 설정 화면 오른쪽) — steps 는 화면에 그대로 넣는 고정 문구
+  const cmd = (c) => `<span class="gx-cmd"><code>${esc(c)}</code><button type="button" class="btn btn-xs btn-outline" data-copy-cmd="${esc(c)}">복사</button></span>`;
+  const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  const ollamaGuide = (name, model, spec, note) => ({
+    title: `${name} 설치 방법`, tag: '내 PC에 설치 · 무료 · 키 불필요', spec,
+    steps: [
+      `${link('https://ollama.com/download', 'ollama.com')}에서 Ollama를 내려받아 설치`,
+      `명령 프롬프트(시작 › <strong>cmd</strong>)에서 모델 내려받기 ${cmd(`ollama pull ${model}`)}`,
+      `AI 360 폴더의 <strong>ollama-connect.bat</strong>를 두 번 클릭 — 브라우저 접속을 허용하고 Ollama를 다시 켭니다<br><small class="text-muted">파일이 없으면 ${cmd('setx OLLAMA_ORIGINS "*"')} 실행 후, 작업표시줄의 Ollama를 종료하고 다시 실행</small>`,
+      '왼쪽 [연결 테스트]로 확인한 뒤 [저장 · 적용]'
+    ],
+    note: `${note ? note + '<br>' : ''}시험이 끝나면 ${cmd('setx OLLAMA_ORIGINS ""')}로 접속 허용을 해제하세요.`
+  });
+  const CORS_NOTE = '키가 맞는데도 「Failed to fetch」로 실패하면 브라우저에서 직접 호출하는 것이 막힌 경우입니다. 이때는 기관 서버를 거쳐 호출해야 합니다.';
+  const AI_GUIDES = {
+    builtin: {
+      title: '내장 엔진 사용 방법', tag: '설치 불필요 · 오프라인', spec: '',
+      steps: ['설치할 것이 없습니다. 왼쪽에서 [저장 · 적용]만 누르면 됩니다', '다른 AI 연결이 끊겨도 자동으로 이 엔진이 대신 동작합니다'],
+      note: '정해진 규칙과 문장 틀로 만드는 방식이라, 자유로운 질문에 대한 답변은 AI 모델을 연결했을 때 더 자연스럽습니다.'
+    },
+    'ollama-exaone': ollamaGuide('EXAONE 3.5', 'exaone3.5:7.8b', '내려받기 약 4.8GB', '⚠ <strong>라이선스 확인 필요</strong>: EXAONE 3.5는 연구 목적 · 비상업용(EXAONE License 1.1-NC)으로 공개된 모델입니다. 기관 업무에 정식으로 쓰기 전에 LG AI연구원에 이용 가능 여부를 확인하세요.'),
+    'ollama-gemma': ollamaGuide('Gemma 3', 'gemma3:4b', '내려받기 약 3.3GB · Ollama 0.6 이상', '세 로컬 모델 중 용량이 가장 작아 일반 업무용 PC에서 먼저 시험해 보기 좋습니다.'),
+    'ollama-gptoss': ollamaGuide('GPT-OSS', 'gpt-oss:20b', '내려받기 약 14GB · 메모리 16GB 이상', '메모리가 부족하면 매우 느리거나 실행되지 않습니다. 그때는 Gemma 3를 쓰세요.'),
+    solar: {
+      title: 'Solar Pro 4 연결 방법', tag: '설치 불필요 · API 키 필요 · 유료', spec: '사용한 만큼 요금 부과',
+      steps: [
+        `${link('https://console.upstage.ai/api-keys', 'Upstage 콘솔')}에 가입하고 로그인`,
+        '[Create new key]로 API 키를 만들어 복사',
+        '왼쪽 <strong>API 키</strong> 칸에 붙여넣기 (주소와 모델명은 자동 입력됨)',
+        '[연결 테스트]로 확인한 뒤 [저장 · 적용]'
+      ],
+      ext: true, note: CORS_NOTE
+    },
+    hcx: {
+      title: 'HyperCLOVA X 연결 방법', tag: '설치 불필요 · API 키 필요 · 유료', spec: '사용한 만큼 요금 부과',
+      steps: [
+        `${link('https://www.ncloud.com', '네이버 클라우드 플랫폼')}에 가입하고 콘솔에 로그인`,
+        '콘솔 메뉴에서 <strong>AI Services › CLOVA Studio</strong>로 이동',
+        'CLOVA Studio의 <strong>[API 키]</strong> 메뉴에서 테스트 또는 서비스 API 키 발급',
+        '왼쪽 <strong>API 키</strong> 칸에 붙여넣기 (주소와 모델명은 자동 입력됨)',
+        '[연결 테스트]로 확인한 뒤 [저장 · 적용]'
+      ],
+      ext: true, note: `${link('https://api.ncloud-docs.com/docs/clovastudio-openaicompatibility', '공식 안내: OpenAI 호환 API')}<br>${CORS_NOTE}`
+    },
+    'gov-common': {
+      title: '행안부 AI 공통기반 연결 방법', tag: '기관 신청 필요 · 연결 정보 확보 후 사용', spec: '',
+      steps: [
+        '기관 정보화 부서를 통해 AI 공통기반 이용 신청과 API 제공 여부를 확인',
+        '안내받은 <strong>API 주소 · 모델명 · 키</strong>를 왼쪽에 입력',
+        '[연결 테스트]로 확인한 뒤 [저장 · 적용]'
+      ],
+      note: 'OpenAI 호환 방식(/v1/chat/completions)으로 제공될 때 바로 연결됩니다. 다른 방식이면 연결 프로그램을 따로 만들어야 합니다. 행정망에서만 접속될 수 있습니다.'
+    },
+    custom: {
+      title: '직접 입력 연결 방법', tag: 'vLLM · LM Studio · 사내 게이트웨이', spec: '',
+      steps: [
+        '사용할 서버를 켜고 <strong>OpenAI 호환 주소</strong>를 확인 — 보통 <code>/v1</code>로 끝납니다',
+        `왼쪽에 주소 입력 — 예: LM Studio ${cmd('http://localhost:1234/v1')} vLLM ${cmd('http://localhost:8000/v1')}`,
+        '서버에 올린 모델 이름을 그대로 입력하고, 서버가 요구하면 API 키도 입력',
+        '서버 설정에서 브라우저 접속(CORS)을 허용',
+        '[연결 테스트]로 확인한 뒤 [저장 · 적용]'
+      ],
+      note: '외부 회사가 운영하는 주소라면 입력 내용이 기관 밖으로 전송됩니다. 보안 담당 부서와 먼저 협의하세요.'
+    }
+  };
+  function aiGuideHTML(presetId) {
+    const g = AI_GUIDES[presetId] || AI_GUIDES.custom;
+    return `<h3 class="mb-8">${g.title}</h3>
+      <p class="gx-guide-tags"><span class="badge-subtle">${g.tag}</span>${g.spec ? `<span class="badge-subtle">${g.spec}</span>` : ''}</p>
+      <ol class="ai-bullets gx-guide">${g.steps.map((x) => `<li>${x}</li>`).join('')}</ol>
+      ${g.ext ? '<div class="gx-note">⚠ 외부 서비스입니다. 입력한 내용이 기관 밖으로 전송되므로, 실제 업무 자료를 쓰기 전에 보안 담당 부서와 협의하세요. API 키는 이 브라우저에 저장되니 공용 PC에서는 입력하지 마세요.</div>' : ''}
+      ${g.note ? `<p class="text-muted gx-guide-note">${g.note}</p>` : ''}`;
+  }
+  function bindGuideCopy(root) {
+    root.querySelectorAll('[data-copy-cmd]').forEach((b) => b.addEventListener('click', () => window.AI360Utils.copyText(b.dataset.copyCmd)));
+  }
+
   function renderAISettings(container) {
     const cfg = AI.getConfig();
     const logs = (db().ai_logs || []).slice(0, 15);
@@ -1493,13 +1568,7 @@
           <div id="ai-test-result" class="mt-8"></div>
         </div>
         <div class="card">
-          <h3 class="mb-8">로컬 모델 연결 방법 (Ollama 예시)</h3>
-          <ol class="ai-bullets">
-            <li><a href="https://ollama.com" target="_blank" rel="noopener">ollama.com</a>에서 Ollama 설치</li>
-            <li>명령 프롬프트: <code>ollama pull exaone3.5:7.8b</code> (한국어 추천) / <code>ollama pull gemma3:4b</code> (저사양 PC)</li>
-            <li>브라우저 접근 허용: <code>setx OLLAMA_ORIGINS "*"</code> 실행 후 Ollama 재시작</li>
-            <li>AI 360을 다시 열면 <strong>자동 연결</strong>됩니다. (또는 [내 PC의 AI 자동 찾기] / 위에서 「EXAONE 3.5」 선택 → 저장)</li>
-          </ol>
+          <div id="ai-guide" aria-live="polite">${aiGuideHTML(cfg.presetId)}</div>
           <div class="info-Banner mt-8">🔐 개인정보 보호: AI에는 성명·사번·연락처를 보내지 않고 직급·소속·점수만 전달합니다. 모든 생성 결과에는 전달한 근거 데이터가 함께 표시됩니다.</div>
         </div>
       </div>
@@ -1533,11 +1602,18 @@
     `;
 
     const presetSel = container.querySelector('#ai-preset');
+    bindGuideCopy(container.querySelector('#ai-guide'));
     presetSel.addEventListener('change', () => {
       const p = AI.PRESETS.find((x) => x.id === presetSel.value);
       container.querySelector('#ai-base').value = p.baseUrl;
       container.querySelector('#ai-model').value = p.model;
       container.querySelector('#ai-preset-note').textContent = p.note;
+      // 다른 회사의 API 키가 새 주소로 전송되지 않도록 비움 (저장된 프리셋으로 돌아오면 복원)
+      container.querySelector('#ai-key').value = p.id === cfg.presetId ? cfg.apiKey : '';
+      container.querySelector('#ai-test-result').innerHTML = '';
+      const guide = container.querySelector('#ai-guide');
+      guide.innerHTML = aiGuideHTML(p.id);
+      bindGuideCopy(guide);
     });
     const readCfg = () => ({
       presetId: presetSel.value,

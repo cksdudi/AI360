@@ -200,7 +200,7 @@
         <div class="kpi-card">
           <div class="kpi-label">필수교육 이수율</div>
           <div class="kpi-value">${stats.reqCompletionRate}%</div>
-          <div class="kpi-sub">${stats.reqCompletedCount} / ${stats.reqTargetCount}명 완료 · 그룹별 기준</div>
+          <div class="kpi-sub">${stats.reqCompletedCount} / ${stats.reqTargetCount}명 완료 · 각자 기준</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">하반기 진단 응답률</div>
@@ -455,7 +455,7 @@
                     <td>${r.answeredCurrent ? '<span class="enrolled-chip">응답 완료</span>' : '<span class="warn-chip">미응답</span>'}</td>
                     <td>신청 ${r.enrCnt}건 / <strong>수료 ${r.compCnt}건</strong></td>
                     <td>${r.hours}시간</td>
-                    <td>${!r.req.target ? '<span class="text-muted">대상 아님</span>' : `${r.reqDone ? '<span class="text-success font-bold">이수</span>' : '<span class="text-danger">미이수</span>'} <small class="text-muted">${r.req.group} · ${r.req.done}/${r.req.need}개</small>`}</td>
+                    <td>${!r.req.target ? '<span class="text-muted">대상 아님</span>' : `${r.reqDone ? '<span class="text-success font-bold">이수</span>' : '<span class="text-danger">미이수</span>'} <small class="text-muted">${esc(r.req.label)} · ${r.req.done}/${r.req.need}개</small>`}</td>
                     <td><button class="btn btn-xs btn-ghost" data-emp-modal="${esc(r.emp.id)}">드릴다운</button></td>
                   </tr>
                 `;
@@ -498,11 +498,11 @@
     });
     container.querySelector('#btn-export-members')?.addEventListener('click', () => {
       const rows = [
-        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '역량점수', '역량등급', '하반기진단여부', '신청건수', '수료건수', '누적이수시간', '교육그룹', '필수교육수료(개)', '이수기준(개)', '필수교육이수'],
+        ['연번', '소속기관명', '실국명', '부서명(팀명)', '직급명', '이름', '역량점수', '역량등급', '하반기진단여부', '신청건수', '수료건수', '누적이수시간', '교육대상 구분', '필수교육수료(개)', '이수기준(개)', '필수교육이수'],
         ...filtered.map((r, i) => [
           i + 1, r.emp.org, r.emp.bureau, r.emp.dept, r.emp.rank, r.emp.name,
           r.score >= 0 ? r.score : '미진단', r.grade, r.answeredCurrent ? '응답' : '미응답',
-          r.enrCnt, r.compCnt, r.hours, r.req.group || '-', r.req.done, r.req.need, !r.req.target ? '대상 아님' : r.reqDone ? '이수' : '미이수'
+          r.enrCnt, r.compCnt, r.hours, Req.label(r.req.groups) || '-', r.req.done, r.req.need, !r.req.target ? '대상 아님' : r.reqDone ? '이수' : '미이수'
         ])
       ];
       downloadExcel(`AI360_구성원명단_${effScope.dept || effScope.org}.xlsx`, '구성원현황', rows);
@@ -535,7 +535,7 @@
       defaultMsg = `[AI 360 참여 독려] ${effScope.label} 구성원 여러분,\n현재 「${activeRnd ? activeRnd.title : '2026년 하반기 AI 역량 진단'}」이 진행 중입니다.\n7문항(약 2분 소요) 응답 즉시 개인별 역량 레이더 분석과 맞춤형 집합교육 추천이 제공되오니 기한 내 참여 바랍니다.`;
     } else if (reminderTab === 'course_unapplied') {
       categoryLabel = '필수 집합교육 미신청자';
-      // 자기 그룹의 필수교육을 이수 기준보다 적게 신청한 직원
+      // 본인 구분의 필수교육을 이수 기준보다 적게 신청한 직원
       const enrCtx = Req.context(db.enrollments.filter((en) => en.status === 'active'));
       targets = emps.filter((e) => !Req.status(e, enrCtx).ok);
       defaultMsg = `[AI 360 필수교육 신청 독려] ${effScope.label} 필수 AI 교육 미신청 직원 안내\n2026년도 공공부문 AI 윤리·보안 및 필수 역량 집합교육 신청 기한이 도래하고 있습니다.\nAI 360 포털 > [교육 안내·신청] 메뉴에서 희망 기수를 선택하여 신청해 주시기 바랍니다.`;

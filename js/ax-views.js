@@ -55,7 +55,7 @@
       <div class="grid-2-cols mb-16">
         <div class="card"><div class="card-header"><h3>자료 출처</h3></div><div class="table-wrap"><table class="data-table compact"><thead><tr><th>자료</th><th>전체</th><th>화면 입력</th><th>가상</th></tr></thead><tbody>${M.sourceSummary().map((s) => `<tr><td>${s.name}</td><td>${num(s.total)}</td><td><strong>${num(s.actual)}</strong></td><td>${num(s.total - s.actual)}</td></tr>`).join('')}</tbody></table></div><small class="text-muted">출처 표시가 없는 이전 기록은 가상으로 분류합니다.</small></div>
         <form class="card gx-form" id="tr-cfg"><div class="card-header"><h3>집계 기준</h3></div>
-          <div><span class="form-label">필수교육 이수 기준 (그룹별)</span><p class="mb-8">${esc(window.AI360Req.ruleLabel())}</p><button type="button" class="btn btn-sm btn-outline" id="tr-req">그룹 · 기준 바꾸기</button></div>
+          <div><span class="form-label">필수교육 이수 기준 (교육대상 구분별)</span><p class="mb-8">${esc(window.AI360Req.ruleLabel())}</p><button type="button" class="btn btn-sm btn-outline" id="tr-req">구분 · 기준 바꾸기</button></div>
           <label><span class="form-label">수료율 분모</span><select name="rateBasis" class="form-select"><option value="all" ${cfg.rateBasis === 'all' ? 'selected' : ''}>전체 신청 (진행 전 과정 포함)</option><option value="ended" ${cfg.rateBasis === 'ended' ? 'selected' : ''}>교육이 끝난 과정의 신청만</option></select></label>
           <label><span class="form-label">점수 비공개 기준 (이 인원 미만은 표시 안 함)</span><input name="minGroup" type="number" min="3" max="30" value="${cfg.minGroup}" class="form-input"></label>
           <div><button class="btn btn-primary btn-sm" type="submit">기준 저장</button></div>

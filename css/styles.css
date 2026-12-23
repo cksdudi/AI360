@@ -3668,7 +3668,9 @@ body.sidebar-locked {
 .intro-stat-item .is-svc { display: inline-block; margin-top: 6px; font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 2px 9px; }
 .intro-stat-item.s1 .is-svc { background: #dbeafe; color: #1d4ed8; } .intro-stat-item.s2 .is-svc { background: #ccfbf1; color: #0f766e; } .intro-stat-item.s3 .is-svc { background: #ede9fe; color: #6d28d9; }
 @media (max-width: 900px) { .ixm { grid-template-columns: 1fr; } .ixm-lab, .ixm-gap, .ixm-arw { display: none; } .ixm-base { flex-direction: column; grid-column: auto; } .ixm-db-grid { grid-template-columns: 1fr 1fr; } .ixm-cell, .ixm-svc { margin-bottom: 8px; } }
-.intro-stat-item .is-pct { color: #dc2626; white-space: nowrap; }
+.intro-stat-item .is-pct { color: #dc2626; white-space: nowrap; font: inherit; border: none; border-radius: 8px; padding: 1px 8px; background: #fef2f2; cursor: pointer; }
+.intro-stat-item .is-pct i { font-style: normal; font-size: .65em; margin-left: 4px; vertical-align: middle; }
+.intro-stat-item .is-pct:hover, .intro-stat-item .is-pct:focus-visible { background: #fee2e2; box-shadow: 0 0 0 2px #dc2626 inset; outline: none; }
 /* 4번째 장점 — AI 업무비서 (무엇이든 답변) */
 /* 카드 영역 폭이 넉넉하면 4칸 한 줄, 좁으면 2×2 (화면 폭이 아니라 카드 영역 폭 기준) */
 .ix-stat-row { container-type: inline-size; }
@@ -3839,8 +3841,11 @@ body.sidebar-locked {
 @media (min-width: 921px) { .header-inner { justify-content: flex-start; } .header-controls { margin-left: auto; } .header-user { margin-left: 4px; } }
 /* 업무시간 카드 → 단계별 업무시간 펼침 */
 .intro-stat-item.s1 { cursor: pointer; transition: box-shadow .15s, transform .15s; }
-.intro-stat-item.s1:hover, .intro-stat-item.s1:focus-visible, .intro-stat-item.s1.open { box-shadow: 0 6px 16px rgba(37,99,235,.18); outline: none; }
-.intro-stat-item .is-more { display: inline-block; margin: 6px 0 0 6px; font-size: 11.5px; font-weight: 700; color: #2563eb; }
+.intro-stat-item.s1:hover { box-shadow: 0 6px 16px rgba(37,99,235,.18); outline: none; }
+.intro-stat-item.is-card { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+.intro-stat-item.is-card:hover { transform: translateY(-1px); }
+.intro-stat-item.s2:hover { box-shadow: 0 6px 16px rgba(13,148,136,.18); }
+.intro-stat-item.s3:hover { box-shadow: 0 6px 16px rgba(124,58,237,.18); }
 .ix-time-panel { margin-top: 14px; border: 1px solid #dbeafe; }
 .ix-time-panel[hidden] { display: none; }
 /* 소개 카드의 AI 비서 배지 → 해당 메뉴 링크 */

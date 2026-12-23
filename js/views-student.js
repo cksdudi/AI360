@@ -9,12 +9,12 @@
   const { ASSESSMENT_ITEMS, SATISFACTION_ITEMS, getGradeInfo, formatTargetSummary, isEmployeeEligibleForCourse } = window.AI360Seed;
   const Store = window.AI360Store;
   const Charts = window.AI360Charts;
-  // 내 그룹의 필수교육인지
+  // 내가 해당하는 구분의 필수교육인지
   const isReq = (c) => window.AI360Req.isReqFor(Store.getSession().employeeId, c);
   const reqLine = (emp) => {
     const s = window.AI360Req.status(emp);
     if (!s.target) return '지정된 필수교육 없음';
-    return `${s.group} ${window.AI360Req.config().groups[s.group].name} · 필수 ${s.total}개 중 ${s.need}개 이상 · 현재 ${s.done}개`;
+    return `${s.label} · 필수 ${s.total}개 중 ${s.need}개 이상 · 현재 ${s.done}개`;
   };
 
   let courseFilterMode = 'eligible'; // 'eligible' | 'all'
