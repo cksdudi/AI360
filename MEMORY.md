@@ -24,3 +24,4 @@
 - 2026-12-23: 필수교육 그룹 A·B·C → 교육대상 구분 T 전체·E 간부·L AI리더·O 기타로 교체(db.groupConfig v:2 {need, exeRanks, members:{직원id:{T,E,L,O}}}, 이전 A·B·C 설정은 자동 변환). 한 사람이 여러 구분에 해당 가능, 교육생 명단에 체크 칸 4개. 교육 만들기·수정의 「교육 구분(선택/필수)」은 「필수교육 여부」 체크 하나로 변경. 지표 버전 1.2.
 - 2026-12-23: 가상 교육생 1,000명·강사 20명 이름을 고려·조선 역사 인물 이름으로 교체(employees-data.js, seed.js, ext-store.js POOL_SEED, 엑셀 2종, 예시 문구). 예전 이름이 저장된 브라우저는 ext-store.js refreshSampleNames()가 한 번 자동 교체(db.meta.nameSet='history', 확인값 비교라 직접 올린 이름은 유지). 새 예시 이름을 추가할 때도 역사 인물 이름을 사용할 것.
 - 2026-12-23: index.html의 js·css 주소에 ?v=날짜 표시 추가(브라우저가 예전 파일을 쓰는 것 방지). js·css를 고쳐 배포할 때 이 값도 함께 올릴 것.
+- 2026-12-23: ollama-connect.bat가 한글(UTF-8)과 LF 줄바꿈 때문에 cmd에서 깨져 실행되던 문제 수정. 이 파일은 영문(ASCII)과 CRLF 줄바꿈만 사용할 것(.gitattributes로 줄바꿈 변환 방지).
