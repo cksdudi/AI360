@@ -14,7 +14,7 @@
   // 교육 1건의 필수 4단계 (id 는 내부 라우팅 키)
   const STEPS = [
     { no: 1, id: 'edu-plan', key: 'create', label: '교육 만들기', short: '교육 만들기', icon: '🗒️',
-      desc: '교육명 · 일자 · 강사만 정하면 계획서 · QR · 안내문이 자동으로 만들어집니다',
+      desc: '교육명 · 일자 · 강사를 정하고 교육등록 · 교육계획서 초안 · 안내발송',
       statuses: [], ai: 'AI 계획서 · 강사 추천' },
     { no: 2, id: 'edu-demand', key: 'apply', label: '신청받기', short: '신청받기', icon: '📝',
       desc: '안내 발송 한 번 → 신청 현황이 실시간으로 쌓입니다',

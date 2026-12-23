@@ -708,6 +708,7 @@
           </div>
         </div>
 
+        ${plan.aiText ? `<details class="info-Banner mb-12"><summary><strong>교육 만들기에서 작성한 AI 계획서 초안 보기</strong></summary><div style="white-space:pre-wrap;margin-top:10px">${esc(plan.aiText)}</div></details>` : ''}
         <div class="doc-editor-preview-grid">
           <div class="doc-edit-pane">
             <label class="form-label">문서 제목</label>

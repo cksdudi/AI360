@@ -1490,7 +1490,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
           <div class="gs-num">AI ①</div>
           <div class="gs-body">
             <h4>① 교육 만들기</h4>
-            <p>AI 강사 추천 · 계획서 자동 작성 · 등록과 동시에 안내 발송</p>
+            <p>AI 강사 추천 · [교육등록] · [교육계획서 초안] · [안내발송]</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="ai1">교육 만들기 →</button>
         </div>
