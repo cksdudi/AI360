@@ -677,6 +677,9 @@
   function sendCourseNotice(courseId, customMessengerText, customEmailText) {
     const course = db.courses.find((c) => c.id === courseId);
     if (!course) return { ok: false, message: '교육 과정을 찾을 수 없습니다.' };
+    if (!db.employees.some((e) => isEmployeeEligibleForCourse(e, course))) {
+      return { ok: false, message: `교육 대상(${course.targetType})에 해당하는 직원이 없어 안내를 보내지 않았습니다. 설정·목록 › 교육생에서 대상을 먼저 체크하세요.` };
+    }
 
     if (typeof customMessengerText === 'string') course.messengerText = customMessengerText;
     if (typeof customEmailText === 'string') course.emailText = customEmailText;
@@ -820,7 +823,7 @@
     course.messengerText = t.messenger; course.emailText = t.email;
     // 결과보고서 제목이 자동 제목 그대로면 새 교육명으로
     const rep = db.course_reports.find((r) => r.courseId === courseId);
-    if (rep && rep.report && rep.report.title === `${before.title} 운영 결과보고`) rep.report.title = `${course.title} 운영 결과보고`;
+    if (rep && rep.report && [`${before.title} 운영 결과보고`, `${before.title} 결과보고서`].includes(rep.report.title)) rep.report.title = `${course.title} 결과보고서`;
     // 이수시간이 바뀌면 이미 수료한 인원의 인정시간도 정정
     let fixedComp = 0;
     if (before.hours !== course.hours) db.completions.forEach((c) => { if (c.courseId === courseId) { c.hours = course.hours; fixedComp++; } });

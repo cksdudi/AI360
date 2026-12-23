@@ -312,12 +312,11 @@
       label: '결과보고서 AI 초안',
       instruction:
         '교육 결과보고서의 세 항목을 작성하십시오. 정확히 아래 세 개의 머리표로만 구분하십시오.\n' +
-        '[주요성과]\n○ ... (3개 이내, 수치 포함)\n[시사점]\n○ ... (만족도·자유의견 근거, 2~3개)\n[향후계획]\n○ ... (2~3개, e사람 상시학습 반영 포함)',
+        '[주요성과]\n○ ... (교육 운영 성과 1~2개)\n[시사점]\n○ ... (자유의견 근거, 2~3개)\n[향후계획]\n○ ... (2~3개, e사람 상시학습 반영 포함)\n' +
+        '신청·수료 인원과 만족도 점수는 보고서에 자동으로 들어가므로 쓰지 마십시오. 한 항목은 60자 이내로 쓰고 "(데이터 부족)"은 쓰지 마십시오.',
       builtin(ctx) {
         const { bads, goods } = analyzeComments(ctx.comments || []);
         const ach = [
-          `○ 신청 ${ctx.enrolled}명(정원 대비 ${fmt1(ctx.enrollRateOfCap)}%), 출석·수료 ${ctx.completed}명(수료율 ${fmt1(ctx.completionRate)}%), 1인당 ${ctx.hours}시간 이수 인정`,
-          `○ 만족도 ${fmt2(ctx.satAvg)}점/5점(응답률 ${fmt1(ctx.satResponseRate)}%) — 「${ctx.bestItem}」 문항 최고 평가`,
           '○ QR 출석·만족도 자동 집계로 종이 서명부·수기 집계 업무 전면 생략'
         ];
         const imp = [];
@@ -336,7 +335,7 @@
         const pick = (tag, nextTags) => {
           const re = new RegExp(`\\[${tag}\\]([\\s\\S]*?)(?=${nextTags.map((t) => `\\[${t}\\]`).join('|') || '$'}|$)`);
           const m = text.match(re);
-          return m ? m[1].trim() : '';
+          return m ? m[1].replace(/\*\*/g, '').replace(/\s*\(데이터 부족\)/g, '').trim() : '';
         };
         return {
           achievements: pick('주요성과', ['시사점', '향후계획']),
@@ -548,54 +547,65 @@
   };
 
   /* ---------- 담당자: 교육계획서 초안 ---------- */
+  // 교육명 · 일시 · 장소 등 사실은 등록 정보에서 그대로 채우고, AI는 「교육목표」 문장만 작성 (요일 · 수치 오류 방지)
+  const PLAN_GOALS = {
+    'AI 입문': ['AI의 기본 개념과 최신 동향을 이해하고 업무에 활용할 수 있는 부분 파악하기', 'AI 윤리 · 보안 수칙을 익혀 행정업무에 안전하게 활용하기'],
+    '생성형 AI 활용': ['생성형 AI로 보고서 · 보도자료 등 문서 작성 업무의 효율 높이기', '실습을 통해 담당 업무에 맞는 활용 방법 찾아보기'],
+    '프롬프트 엔지니어링': ['원하는 결과를 얻는 프롬프트 작성 원리 익히기', '실습을 통해 담당 업무용 프롬프트 만들어보기'],
+    '데이터 분석': ['업무 데이터를 정리 · 분석하고 시각화하는 방법 익히기', '실습을 통해 담당 업무 자료 분석해보기'],
+    'AI 업무 자동화': ['반복 업무를 찾아 AI로 자동화하는 방법 익히기', '실습을 통해 나만의 업무 자동화 도구 만들어보기'],
+    'AI 에이전트': ['AI 에이전트의 개념과 행정업무 적용 사례 이해하기', '실습을 통해 담당 업무용 에이전트 만들어보기'],
+    '바이브코딩': ['코딩 경험이 없어도 AI로 업무 도구를 만드는 방법 익히기', '실습을 통해 나만의 서비스 만들어보기'],
+    '산업 AI·제조 AX': ['산업 AI · 제조 AX 정책과 현장 적용 사례 이해하기', '담당 정책과 연계할 수 있는 과제 찾아보기'],
+    'AI 정책·전략': ['국내외 AI 정책과 규범 동향 파악하기', '담당 업무에 필요한 AI 정책 대응 방안 찾아보기'],
+    '관리자 AI 리더십': ['조직 내 AI 문화 확산을 위한 관리자의 역할과 AI 동향 파악하기', '부서 업무에 AI를 도입하는 실행 방안 세워보기']
+  };
+  const planGoalLines = (text) => String(text || '').split('\n')
+    .map((l) => l.replace(/[*#`]/g, '').replace(/\(데이터 부족\)/g, '').trim())
+    .filter((l) => l && !/^[□■<\[]/.test(l))
+    .map((l) => l.replace(/^(?:[ㅇ○◦●•·-]\s*|o\s+|\d+[.)]\s*)/, '').replace(/[.。]$/, '').trim())
+    .filter((l) => l.length >= 8 && l.length <= 90 && !/[:：]$/.test(l) && !/^(교육\s*)?목표/.test(l) && !/^(네|물론|다음은|아래는)/.test(l));
+
   TASKS.course_plan = {
     label: '교육계획서 AI 초안',
     instruction:
-      '공공기관 집합교육 계획서 초안을 작성하십시오. 첫 줄은 계획서 제목("「교육명」 운영 계획").\n' +
-      '구성: ■ 추진 배경 및 목적(진단 결과 수치 근거) / ■ 교육 개요(교육명·일시·장소·대상·정원·강사) / ■ 교육 내용(시간대별 시간표, 이론·실습 구분) / ' +
-      '■ 운영 방법(QR 신청·출석, 만족도 조사, 상시학습 인정) / ■ 이전 과정 개선 반영 사항(자유의견 근거) / ■ 기대 효과 / ■ 행정 사항. 개조식, 40줄 이내.',
+      '아래 교육의 "교육목표"만 2개 작성하십시오. 다른 항목·제목·설명은 쓰지 마십시오.\n' +
+      '형식: 한 줄에 하나씩 "ㅇ "로 시작하고 "~하기"로 끝나는 60자 이내의 문장. 첫째 줄은 이해·동향 파악, 둘째 줄은 실습·업무 적용에 관한 목표.\n' +
+      '근거 데이터의 purpose(교육 목적)가 있으면 그 내용을 반영하십시오. 수치·기관명·인명과 "(데이터 부족)" 표기는 쓰지 마십시오.\n' +
+      '예시:\nㅇ 업무 효율화 등 조직 내 AI 문화 확산에 기여하기 위한 AI의 동향 파악하기\nㅇ 실습을 통해 나만의 서비스 만들어보기',
+    // 모델에는 목표 작성에 필요한 것만 전달
+    slim: (ctx) => ({ courseTitle: ctx.courseTitle, topic: ctx.topic, target: ctx.target, purpose: ctx.purpose || '', hours: ctx.hours }),
     builtin(ctx) {
-      const [sh, sm] = (ctx.time.split('~')[0] || '14:00').split(':').map(Number);
-      const total = Math.max(60, Math.round(ctx.hours * 60));
-      const t = (min) => { const m = sh * 60 + sm + Math.round(min / 5) * 5; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
-      const blocks = [
-        [0, 10, '오리엔테이션', '교육 목적 안내, QR 출석 확인'],
-        [10, Math.round(total * 0.3), '이론', `${ctx.topic} 핵심 개념과 공공부문 적용 사례`],
-        [Math.round(total * 0.3), Math.round(total * 0.35), '휴식', ''],
-        [Math.round(total * 0.35), total - 20, '실습', `부서 실제 업무 과제로 ${ctx.topic} 실습 (개인·조별)`],
-        [total - 20, total - 5, '질의응답·공유', '실습 결과 공유, 현업 적용 계획 작성'],
-        [total - 5, total, '마무리', '만족도 QR 응답, 수료 안내']
-      ];
-      const weak = (ctx.relatedDomains || []).slice().sort((a, b) => a.orgAvgScore - b.orgAvgScore)[0];
-      const L = [];
-      L.push(`「${ctx.courseTitle}」 운영 계획`);
-      L.push('■ 추진 배경 및 목적');
-      if (weak) L.push(`○ 2026년 AI 역량 진단 결과 「${weak.domain}」 영역 기관 평균 ${weak.orgAvgScore}점으로 보완 필요 (전체 평균 ${ctx.orgAvgScore}점)`);
-      L.push(`○ ${ctx.topic} 실무 교육으로 직원의 업무 적용 역량을 높이고, 진단 → 교육 → 피드백으로 이어지는 체계적 역량 관리 실현`);
-      L.push('■ 교육 개요');
-      L.push(`○ 교육명: ${ctx.courseTitle}`);
-      L.push(`○ 일시: ${ctx.date || '(일자 확정 필요)'} ${ctx.time} (${ctx.hours}시간)`);
-      L.push(`○ 장소: ${ctx.place}`);
-      L.push(`○ 대상·정원: ${ctx.target} / ${ctx.capacity}명`);
-      L.push(`○ 강사: ${ctx.instructor || '(섭외 중)'}${ctx.instructorStyle ? ` — ${ctx.instructorStyle} 방식` : ''}`);
-      L.push('■ 교육 내용 (시간표)');
-      blocks.forEach(([a, b, k, c]) => { if (b > a) L.push(`○ ${t(a)}~${t(b)} [${k}] ${c}`.trim()); });
-      L.push('■ 운영 방법');
-      L.push('○ AI 360 신청 QR로 사전 신청, 당일 현장 QR로 출석(장소) 인증');
-      L.push('○ 종료 직후 만족도 QR(5문항+자유의견) 응답, 결과보고서 AI 초안 작성');
-      L.push(`○ 수료자 상시학습 ${ctx.hours}시간 인정, e사람 자동 반영`);
-      L.push('■ 이전 과정 개선 반영 사항');
-      if ((ctx.previousSameTopic || []).length) ctx.previousSameTopic.forEach((pc) => L.push(`- 직전 「${pc.title}」 만족도 ${Number(pc.satAvg).toFixed(2)}점 · 수료율 ${Number(pc.completionRate).toFixed(1)}%`));
-      if ((ctx.lessonsFromFeedback || []).length) ctx.lessonsFromFeedback.forEach((x) => L.push(`○ ${x.issue} 관련 의견 ${x.count}건 → ${ACTION_MAP[x.issue] || '운영 보완'}`));
-      else L.push('○ 동일 주제 이전 과정 개선 요청 없음 — 표준 운영');
-      L.push('■ 기대 효과');
-      L.push(`○ 참여 직원의 ${ctx.topic} 업무 적용 역량 향상 및 차기 진단 시 관련 영역 점수 개선`);
-      L.push('○ 우수 실습 사례를 부서 간 공유하여 기관 전반 AI 활용 확산');
-      L.push('■ 행정 사항');
-      L.push('○ 강사수당: 기관 강사수당 지급 기준 적용 (세부 금액 별도 산정)');
-      L.push('○ 교육장·실습 PC·네트워크 사전 점검(D-1), 청사 출입 사전 등록');
-      L.push(`○ 담당: ${ctx.deptName}`);
-      return L.join('\n');
+      const g = (PLAN_GOALS[ctx.topic] || [`${ctx.topic}의 핵심 개념과 동향 파악하기`, '실습을 통해 담당 업무에 적용해보기']).slice();
+      if (ctx.purpose) g[0] = ctx.purpose.split('\n')[0].trim();
+      return g.map((x) => `ㅇ ${x}`).join('\n');
+    },
+    finish(text, ctx) {
+      let goals = planGoalLines(text).slice(0, 3);
+      if (!goals.length) goals = planGoalLines(this.builtin(ctx));
+      const m = String(ctx.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      const day = m ? `${+m[1]}년 ${+m[2]}월 ${+m[3]}일 (${'일월화수목금토'[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]})` : '(일자 확정 필요)';
+      return [
+        `${ctx.courseTitle} 실시 계획`,
+        `- ${ctx.deptName} -`,
+        '',
+        `□ 교육명 : ${ctx.courseTitle}`,
+        '',
+        '□ 교육개요',
+        ` ㅇ 일시 : ${day} ${ctx.time}`,
+        ` ㅇ 장소 : ${ctx.place}`,
+        ` ㅇ 교육대상 : ${ctx.target}`,
+        ` ㅇ 정원 : ${ctx.capacity}명`,
+        ` ㅇ 강사명 : ${ctx.instructor || '(섭외 중)'}`,
+        '',
+        '□ 교육목표',
+        ...goals.map((x) => ` ㅇ ${x}`),
+        '',
+        '□ 운영방법',
+        ' ㅇ QR 신청 및 출석 관리',
+        ' ㅇ 교육 만족도 조사 실시',
+        ` ㅇ 상시학습 인정 (${ctx.hours}시간)`
+      ].join('\n');
     }
   };
 
@@ -639,7 +649,7 @@
         // 대화형 태스크: 별도 시스템 프롬프트 + 최근 대화 이력(ctx.history)을 메시지로 전달
         const sys = typeof task.system === 'function' ? task.system() : (task.system || GUARD);
         const hist = Array.isArray(ctx.history) ? ctx.history.slice(-6) : [];
-        const body = Object.assign({}, ctx); delete body.history;
+        const body = task.slim ? task.slim(ctx) : Object.assign({}, ctx); delete body.history;
         text = await callLLM([
           { role: 'system', content: sys },
           ...hist.map((h) => ({ role: h.role === 'user' ? 'user' : 'assistant', content: String(h.text || '').slice(0, 600) })),
@@ -655,6 +665,8 @@
       await new Promise((r) => setTimeout(r, 450));
       text = task.builtin(ctx);
     }
+
+    if (task.finish) text = task.finish(text, ctx);
 
     const ms = Math.round(performance.now() - t0);
     const result = {

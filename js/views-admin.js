@@ -945,12 +945,13 @@
     return `
       <div class="card-header">
         <div>
-          <h3>교육 결과보고서 자동 작성 (실적·만족도·현장 사진 최대 4장 자동 배치)</h3>
+          <h3>교육 결과보고서</h3>
+          <p class="text-muted">참여·만족도 수치와 현장 사진은 자동으로 들어갑니다. 왼쪽 글을 고치면 오른쪽 한글 서식에 바로 반영됩니다.</p>
         </div>
         <div class="btn-row">
           <button id="btn-ai-report-draft" class="btn btn-outline">🤖 AI 초안 다시 작성</button>
           <button id="btn-save-report" class="btn btn-outline">💾 저장</button>
-          <button id="btn-print-report" class="btn btn-outline">🖨️ A4 인쇄 / PDF</button>
+          <button id="btn-print-report" class="btn btn-primary">🖨️ 인쇄 / PDF</button>
           ${course.status === '결과보고 완료'
             ? '<span class="enrolled-chip">✓ 확정 완료 (수료 · e사람 반영됨)</span>'
             : '<button id="btn-complete-report" class="btn btn-accent btn-lg">✓ 결과보고 확정 → 수료 · e사람 · 안내 자동</button>'}
@@ -963,13 +964,13 @@
       <div class="doc-editor-preview-grid">
         <div class="doc-edit-pane">
           <label class="form-label">결과보고서 제목</label>
-          <input id="rep-title" class="form-input mb-10" value="${esc(report.title)}">
-          <label class="form-label">주요 성과</label>
-          <textarea id="rep-ach" rows="3" class="form-textarea mb-10">${esc(report.achievements)}</textarea>
-          <label class="form-label">시사점 및 개선사항</label>
-          <textarea id="rep-imp" rows="3" class="form-textarea mb-10">${esc(report.implications)}</textarea>
+          <input id="rep-title" class="form-input mb-10" value="${esc(reportTitle(course, report))}">
+          <label class="form-label">교육성과</label>
+          <textarea id="rep-ach" rows="4" class="form-textarea mb-10">${esc(report.achievements)}</textarea>
+          <label class="form-label">만족도조사 세부 의견 <small class="text-muted">만족도 아래 점선 상자</small></label>
+          <textarea id="rep-imp" rows="4" class="form-textarea mb-10">${esc(report.implications)}</textarea>
           <label class="form-label">향후 계획</label>
-          <textarea id="rep-fut" rows="3" class="form-textarea mb-12">${esc(report.futurePlan)}</textarea>
+          <textarea id="rep-fut" rows="5" class="form-textarea mb-12">${esc(report.futurePlan)}</textarea>
 
           ${course.status !== '결과보고 완료' ? window.AI360FlowViews.instructorQuickEvalHTML(course) : ''}
           <details class="optional-box" ${report.photos.length > 2 || report.rosterScan ? 'open' : ''}>
@@ -994,7 +995,7 @@
         </div>
 
         <div class="a4-preview-wrapper">
-          ${buildOfficialReportHTML(summary)}
+          <div class="rep-paper" id="rep-paper" aria-label="한글 서식 미리보기"><div class="ce-paper-in">${buildOfficialReportHTML(summary)}</div></div>
         </div>
       </div>
     `;
@@ -1135,103 +1136,54 @@
     `;
   }
 
-  function buildOfficialReportHTML(summary) {
-    const { course, docBundle, satItemAvgs, satOverallAvg } = summary;
-    const report = docBundle.report;
-    const db = Store.getDB();
+  // 자동으로 붙은 예전 제목(「… 운영 결과보고」)은 새 서식 제목으로 표시
+  const reportTitle = (course, report) => (!report.title || report.title === `${course.title} 운영 결과보고` ? `${course.title} 결과보고서` : report.title);
 
-    // 직급별 수료 현황
-    const rankStats = ['과장', '서기관', '사무관', '주무관'].map((rk) => {
-      const cnt = summary.completeList.filter((c) => Store.getEmployeeById(c.employeeId)?.rank === rk).length;
-      return `${rk} ${cnt}명`;
-    }).join(' / ');
+  /* 교육 결과보고서 A4 — 한글 「교육결과보고서」 서식과 같은 모양 (growth.css .plan-hwp 공용)
+   * 참여 · 만족도 수치는 집계에서 바로 채우고, 문장은 왼쪽 입력칸 내용을 사용 */
+  function buildOfficialReportHTML(summary, draft) {
+    const { course, docBundle } = summary;
+    const report = Object.assign({}, docBundle.report, draft || {});
+    const toLines = (x) => String(x || '').split('\n').map((l) => l.replace(/^\s*(?:[ㅇ○◦●•·-]\s*|o\s+)/, '').trim()).filter(Boolean);
+    const m = String(course.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const day = m ? `${+m[1]}년 ${+m[2]}월 ${+m[3]}일(${'일월화수목금토'[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]})` : course.date;
+    const who = String(course.targetType || '').startsWith('간부') ? '(간부교육)' : course.targetType === 'AI리더' ? '(AI리더교육)' : '';
+    const insTitle = course.instructorTitle && course.instructorTitle !== '전문강사' ? ` ${course.instructorTitle}` : '';
+    const h = (k, v) => `<div class="ph-h"><span class="ph-b">□</span><span><b>${esc(k)}</b>${v ? ` : <strong>${esc(v)}</strong>` : ''}</span></div>`;
+    const li = (x) => `<div class="ph-li"><span class="ph-b">ㅇ</span><span>${esc(x)}</span></div>`;
 
-    // 소속별 상위 수료 현황
-    const orgStats = db.orgs.map((o) => {
-      const cnt = summary.completeList.filter((c) => Store.getEmployeeById(c.employeeId)?.org === o.name).length;
-      return cnt > 0 ? `${o.name} ${cnt}명` : null;
-    }).filter(Boolean).join(', ') || '수료 집계 전';
-
-    const topComments = summary.satList.filter((s) => s.comment).slice(0, 2).map((s) => `• "${s.comment}"`).join('\n') || '• 실습 중심 강의 구성에 대한 긍정적 평가 다수';
+    const hasSat = summary.satList.length > 0;
+    const best = summary.satItemAvgs.slice().sort((a, b) => b.avg - a.avg)[0];
+    const notes = [...(hasSat && best && best.avg ? [`「${best.text}」 문항 최고 평가`] : []), ...toLines(report.implications)];
+    // 위에서 이미 보여 준 참여 · 만족도 수치 문장은 반복하지 않음
+    const results = [...toLines(report.achievements).filter((l) => !/^신청\s*\d+명.*수료/.test(l) && !/^만족도\s*[\d.]+\s*점/.test(l)), ...toLines(report.futurePlan)];
+    const photos = (report.photos || []).slice(0, 4);
 
     return `
-      <div class="official-doc-sheet">
-        <div class="doc-sample-watermark">[시연용 샘플 결과보고서 · 가상 샘플 수치]</div>
-        <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
-        <div class="doc-sub-meta">
-          <span>문서번호: ${esc(report.docNo)}</span>
-          <span>보고일자: ${esc(course.date)}</span>
-        </div>
-        <h1 class="doc-main-title">${esc(report.title)}</h1>
-
-        <div class="doc-section">
-          <div class="doc-sec-title">1. 교육 개요 및 추진 실적 (자동 집계)</div>
-          <table class="doc-table">
-            <tbody>
-              <tr>
-                <th>교 육 명</th><td colspan="3"><strong>${esc(course.title)}</strong> (${esc(course.topic)})</td>
-              </tr>
-              <tr>
-                <th>일시 / 장소</th><td>${esc(course.date)} (${course.hours}h) / ${esc(course.place)}</td>
-                <th>강 사</th><td>${esc(course.instructorName)} (${esc(course.instructorOrg)})</td>
-              </tr>
-              <tr>
-                <th>참여 실적</th>
-                <td colspan="3">
-                  대상 ${summary.eligibleList.length}명 / 정원 ${course.capacity}명 중
-                  <strong>신청 ${summary.enrollList.length}명(${summary.enrollRateOfCap}%)</strong> →
-                  <strong>수료 ${summary.completeList.length}명(수료율 ${summary.completionRate}%)</strong>
-                </td>
-              </tr>
-              <tr>
-                <th>소속별 수료</th><td colspan="3">${esc(orgStats)}</td>
-              </tr>
-              <tr>
-                <th>직급별 수료</th><td colspan="3">${esc(rankStats)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="doc-section">
-          <div class="doc-sec-title">2. 만족도 조사 결과 (응답 ${summary.satList.length}명 · 종합 평균 ${satOverallAvg || '-'} / 5.0점)</div>
-          <table class="doc-table compact">
-            <thead>
-              <tr>
-                ${satItemAvgs.map((it) => `<th>${esc(it.id)} 문항</th>`).join('')}
-                <th>종합 평균</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                ${satItemAvgs.map((it) => `<td class="text-center">${it.avg ? it.avg.toFixed(2) : '-'}</td>`).join('')}
-                <td class="text-center"><strong>${satOverallAvg || '-'}점</strong></td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="doc-pre mt-6">${esc(topComments)}</div>
-        </div>
-
-        <div class="doc-section">
-          <div class="doc-sec-title">3. 주요 성과 · 시사점 및 향후 계획</div>
-          <div class="doc-pre">${esc(report.achievements)}\n${esc(report.implications)}\n${esc(report.futurePlan)}</div>
-        </div>
-
-        ${report.photos && report.photos.length > 0 ? `
-          <div class="doc-section">
-            <div class="doc-sec-title">4. 교육 현장 사진 (${report.photos.length}매)</div>
-            <div class="doc-photo-grid count-${report.photos.length}">
-              ${report.photos.slice(0, 4).map((src, i) => `
-                <div class="doc-photo-cell">
-                  <img src="${src}" alt="교육 현장 사진 ${i + 1}">
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
+      <div class="official-doc-sheet plan-hwp hwp-report">
+        <h1 class="ph-title">${esc(reportTitle(course, report))}</h1>
+        <div class="ph-dept">- 정보관리담당관 -</div>
+        ${h('교육명', course.title + who)}
+        ${h('교육개요')}
+        ${li(`일시 : ${day} ${course.startTime}~${course.endTime}`)}
+        ${li(`장소 : ${course.place}`)}
+        ${li(`강사명 : ${course.instructorName}${insTitle}${course.instructorOrg ? ` (${course.instructorOrg})` : ''}`)}
+        ${h('교육결과')}
+        ${li(`교육참여 결과 : 신청 ${summary.enrollList.length}명(정원 대비 ${summary.enrollRateOfCap}%), 출석·수료 ${summary.completeList.length}명(수료율 ${summary.completionRate}%), 1인당 ${course.hours}시간 이수 인정`)}
+        ${li(hasSat ? `만족도조사 결과 : ${Number(summary.satOverallAvg).toFixed(2)}점/5점(응답률 ${summary.satResponseRate}%)` : '만족도조사 결과 : 응답 없음')}
+        ${notes.length ? `<div class="ph-note">${notes.map((x) => `<div><span>-</span><span>${esc(x)}</span></div>`).join('')}</div>` : ''}
+        ${results.length ? h('교육성과 및 향후 계획') + results.map(li).join('') : ''}
+        ${photos.length ? `<div class="ph-photos">${h(`교육 현장 사진 (${photos.length}매)`)}<div class="ph-photo-grid">${photos.map((src, i) => `<figure><img src="${src}" alt="교육 현장 사진 ${i + 1}"><figcaption>교육 현장 사진 ${i + 1}</figcaption></figure>`).join('')}</div></div>` : ''}
       </div>
     `;
   }
+
+  // A4 한 장(너비 794px)을 미리보기 칸 너비에 맞춰 축소
+  function fitReportPreview(container) {
+    const box = container.querySelector('#rep-paper'); if (!box) return;
+    box.firstElementChild.style.zoom = Math.max(0.3, Math.min(1, box.clientWidth / 794));
+  }
+  window.addEventListener('resize', () => { const v = document.querySelector('#rep-paper'); if (v) fitReportPreview(document); });
 
   /* =========================================================================
    * 워크스페이스 이벤트 바인딩 & 신규 교육 등록 모달
@@ -1384,7 +1336,7 @@
       const res = Store.sendCourseNotice(course.id, mTxt, eTxt);
       if (res.ok) {
         showToast(`대상자 ${res.eligibleCount}명의 알림함에 교육 안내가 발송되었습니다!`, 'success');
-      }
+      } else showToast(res.message, 'warning');
     });
 
     // 신청·수료 명단 탭 이벤트
@@ -1434,12 +1386,19 @@
 
     // 결과보고서 탭 이벤트
     const getReportPatch = () => ({
-      title: container.querySelector('#rep-title')?.value || docBundle.report.title,
-      achievements: container.querySelector('#rep-ach')?.value || docBundle.report.achievements,
-      implications: container.querySelector('#rep-imp')?.value || docBundle.report.implications,
-      futurePlan: container.querySelector('#rep-fut')?.value || docBundle.report.futurePlan,
+      title: container.querySelector('#rep-title')?.value ?? docBundle.report.title,
+      achievements: container.querySelector('#rep-ach')?.value ?? docBundle.report.achievements,
+      implications: container.querySelector('#rep-imp')?.value ?? docBundle.report.implications,
+      futurePlan: container.querySelector('#rep-fut')?.value ?? docBundle.report.futurePlan,
       photos: docBundle.report.photos.slice(0, 4)
     });
+
+    // 왼쪽 글을 고치면 오른쪽 한글 서식에 바로 반영
+    fitReportPreview(container);
+    ['#rep-title', '#rep-ach', '#rep-imp', '#rep-fut'].forEach((s) => container.querySelector(s)?.addEventListener('input', () => {
+      const v = (id) => container.querySelector(id).value;
+      container.querySelector('#rep-paper .ce-paper-in').innerHTML = buildOfficialReportHTML(summary, { title: v('#rep-title'), achievements: v('#rep-ach'), implications: v('#rep-imp'), futurePlan: v('#rep-fut') });
+    }));
 
     container.querySelector('#btn-save-report')?.addEventListener('click', () => {
       Store.saveReportDoc(course.id, getReportPatch(), false);
@@ -1531,10 +1490,9 @@
           <label class="form-label">교육 대상 *</label>
           <select name="targetType" id="reg-target-type" class="form-select">
             <option value="전직원">전직원</option>
-            <option value="간부(과장급 이상)">간부(과장급 이상)</option>
-            <option value="리더(팀장·서기관급)">리더(팀장·서기관급)</option>
-            <option value="실무자(사무관·주무관)">실무자(사무관·주무관)</option>
-            <option value="특정 기관·실국·부서 지정">특정 기관·실국·부서 지정</option>
+            <option value="간부">간부</option>
+            <option value="AI리더">AI리더</option>
+            <option value="기타">기타</option>
           </select>
         </div>
 
@@ -1683,7 +1641,9 @@
     const c = db.courses.find((x) => x.id === courseId);
     if (!c) return;
     const done = db.completions.filter((x) => x.courseId === c.id).length;
-    const targets = ['전직원', '간부(과장급 이상)', '리더(팀장·서기관급)', '실무자(사무관·주무관)', '특정 기관·실국·부서 지정'];
+    // 이전 구분으로 만든 교육은 그 값을 그대로 보여 주고(대상이 저절로 바뀌지 않게), 새로 고를 수 있는 것은 4가지
+    const targets = window.AI360Seed.TARGET_TYPES.slice();
+    const oldTarget = targets.includes(c.targetType) ? '' : c.targetType;
     const V = window.AI360AIViews;
     const ex = V.courseExtras(c.id);
     const canSend = ['등록', '안내', '신청 중', '신청 마감'].includes(c.status);
@@ -1709,7 +1669,7 @@
         <div><label class="form-label">교육 시간</label><div class="flex-row gap-8"><input type="time" name="startTime" class="form-input" value="${esc(c.startTime)}"><span>~</span><input type="time" name="endTime" class="form-input" value="${esc(c.endTime)}"></div><small class="text-muted" id="ce-hours">이수시간 ${c.hours}시간</small></div>
         <div><label class="form-label">장소</label><input name="place" class="form-input" value="${esc(c.place)}"></div>
         <div><label class="form-label">정원</label><input type="number" name="capacity" min="1" class="form-input" value="${esc(c.capacity)}"></div>
-        <div><label class="form-label">교육 대상</label><select name="targetType" class="form-select">${targets.map((t) => `<option ${t === c.targetType ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        <div><label class="form-label">교육 대상</label><select name="targetType" class="form-select">${oldTarget ? `<option value="${esc(oldTarget)}" selected>${esc(oldTarget)} — 이전 구분</option>` : ''}${targets.map((t) => `<option ${t === c.targetType ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><small class="text-muted" id="ce-target-n"></small></div>
         <div><label class="form-label">신청 기간</label><div class="flex-row gap-8"><input type="date" name="applyStart" class="form-input" value="${esc(c.applyStart || '')}"><span>~</span><input type="date" name="applyEnd" class="form-input" value="${esc(c.applyEnd || '')}"></div></div>
         <div><label class="form-label">강사</label><input name="instructorName" class="form-input" value="${esc(c.instructorName)}"></div>
         <div><label class="form-label">강사 소속</label><input name="instructorOrg" class="form-input" value="${esc(c.instructorOrg)}"></div>
@@ -1718,7 +1678,7 @@
           <label><input type="checkbox" name="confirmed" ${ex.confirmed ? 'checked' : ''}> <span>강사 <strong>섭외 확정</strong> (수락 받음)</span></label>
           <label><input type="checkbox" name="materials" ${ex.materials ? 'checked' : ''} ${ex.materialsLocked ? 'disabled' : ''}> <span>강사 <strong>교재</strong>를 받아 공개합니다 <small class="text-muted">${ex.materialsLocked ? '(이미 받은 교재가 있어 끌 수 없습니다)' : '(체크하면 교재 요청이 자동 생성)'}</small></span></label>
         </div>
-        <div class="col-span-2" id="ce-plan" ${ex.planText ? '' : 'hidden'}><div class="flex-between mb-6"><label class="form-label mb-0" for="ce-plan-text">교육계획서 초안 <small class="text-muted">고칠 수 있습니다</small></label><button type="button" class="btn btn-xs btn-outline" id="ce-print">🖨️ A4</button></div><div id="ce-plan-busy"></div><textarea id="ce-plan-text" rows="10" class="form-textarea">${esc(ex.planText)}</textarea></div>
+        <div class="col-span-2" id="ce-plan" ${ex.planText ? '' : 'hidden'}><div class="flex-between mb-6"><label class="form-label mb-0" for="ce-plan-text">교육계획서 초안 <small class="text-muted">고칠 수 있습니다</small></label><button type="button" class="btn btn-xs btn-outline" id="ce-print">🖨️ A4</button></div><div id="ce-plan-busy"></div><div class="info-Banner warn mb-6" id="ce-plan-old" hidden>예전 형식으로 작성된 계획서입니다. 아래 [교육계획서 초안]을 다시 누르면 새 한글 서식의 내용으로 바뀝니다.</div><div class="ce-plan-split" id="ce-plan-split"><textarea id="ce-plan-text" class="form-textarea" spellcheck="false">${esc(ex.planText)}</textarea><div class="ce-paper" id="ce-paper" aria-label="한글 서식 미리보기"><div class="ce-paper-in"></div></div></div></div>
         <div class="col-span-2 ce-foot">
           <div class="btn-row">
             <button type="button" class="btn btn-ai" id="ce-draft">교육계획서 초안</button>
@@ -1735,6 +1695,13 @@
     const form = modalEl.querySelector('#course-edit-form');
     form.elements.required.addEventListener('change', () => { form.querySelector('#ce-reqg').hidden = !form.elements.required.checked; });
     window.AI360Req.bindExclusive(form.querySelector('#ce-reqg'));
+    const updTarget = () => {
+      const v = form.elements.targetType.value;
+      const n = db.employees.filter((x) => window.AI360Seed.isEmployeeEligibleForCourse(x, Object.assign({}, c, { targetType: v }))).length;
+      const el = form.querySelector('#ce-target-n');
+      el.textContent = n ? `해당 직원 ${n.toLocaleString()}명` : `⚠️ 해당 직원이 없습니다. 설정·목록 › 교육생에서 「${v}」를 먼저 체크하세요.`;
+    };
+    form.elements.targetType.addEventListener('change', updTarget); updTarget();
     const updHours = () => {
       const h = window.AI360Utils.calcDurationHours(form.elements.startTime.value, form.elements.endTime.value);
       const el = form.querySelector('#ce-hours'); if (el) el.textContent = h ? `이수시간 ${h}시간` : '⚠️ 종료 시간이 시작 시간보다 늦어야 합니다';
@@ -1743,6 +1710,21 @@
     form.elements.endTime.addEventListener('change', updHours);
     const planBox = form.querySelector('#ce-plan-text');
     let planSaved = planBox.value;
+    // 오른쪽 한글 서식 미리보기 — 왼쪽 글을 고치면 바로 반영
+    const paper = form.querySelector('#ce-paper');
+    const showPaper = () => {
+      const open = !form.querySelector('#ce-plan').hidden;
+      modalEl.querySelector('.modal-dialog').classList.toggle('ce-wide', open);
+      if (!open) return;
+      form.querySelector('#ce-plan-old').hidden = !/^\s*■/m.test(planBox.value);
+      const page = paper.querySelector('.ce-paper-in');
+      page.innerHTML = V.planSheetHTML(planBox.value);
+      page.style.zoom = Math.max(0.3, paper.clientWidth / 794); // A4 너비(794px)를 칸 너비에 맞춤
+    };
+    planBox.addEventListener('input', showPaper);
+    const onResize = () => { if (!form.isConnected) { window.removeEventListener('resize', onResize); return; } showPaper(); };
+    window.addEventListener('resize', onResize);
+    showPaper();
     // 화면의 내용을 저장. 실패하면 null
     const save = () => {
       if (!form.reportValidity()) return null;
@@ -1778,7 +1760,7 @@
       if (planBox.value.trim() && !window.confirm('지금 있는 계획서를 새 초안으로 바꿀까요?')) return;
       if (!save()) return;
       btn.disabled = true; btn.textContent = '작성 중…';
-      form.querySelector('#ce-plan').hidden = false; planBox.hidden = true;
+      form.querySelector('#ce-plan').hidden = false; form.querySelector('#ce-plan-split').hidden = true; form.querySelector('#ce-plan-old').hidden = true;
       const busy = form.querySelector('#ce-plan-busy'); busy.innerHTML = window.AI360AI.loadingHTML('교육계획서 초안');
       busy.scrollIntoView({ block: 'nearest' });
       try {
@@ -1787,13 +1769,13 @@
         showToast(`「${c.title}」 교육계획서 초안을 작성해 저장했습니다.`, 'success');
         refresh();
       } catch (err) { showToast('계획서 초안 작성에 실패했습니다. 다시 눌러 주세요.', 'warning'); }
-      busy.innerHTML = ''; planBox.hidden = false; btn.disabled = false; btn.textContent = '교육계획서 초안';
+      busy.innerHTML = ''; form.querySelector('#ce-plan-split').hidden = false; showPaper(); btn.disabled = false; btn.textContent = '교육계획서 초안';
     });
     form.querySelector('#ce-print').addEventListener('click', () => V.printPlanText(planBox.value));
     form.querySelector('#ce-send').addEventListener('click', () => {
       if (!save()) return;
       const r = Store.sendCourseNotice(c.id);
-      if (!r.ok) { showToast(r.message, 'error'); return; }
+      if (!r.ok) { showToast(r.message, 'warning'); return; }
       window.AI360App.closeModal();
       showToast(`「${c.title}」 대상자 ${r.eligibleCount.toLocaleString()}명에게 안내를 발송했습니다.`, 'success');
       refresh();

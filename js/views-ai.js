@@ -79,7 +79,6 @@
     ['pipeline', '2. 섭외 진행현황']
   ];
   const DEPT_NAME = '정보관리담당관';
-  const TARGET_TYPES = ['전직원', '간부(과장급 이상)', '리더(팀장·서기관급)', '실무자(사무관·주무관)'];
   const DEPT_CONTACT = '044-000-0000 (시연용)';
 
   function renderInstructors(container) {
@@ -169,29 +168,6 @@
   }
 
   /* 오른쪽 전체 강의 목록 — 방금 등록한 교육이 실제로 저장됐는지 바로 확인 */
-  function createdBoxHTML() {
-    const jc = state.justCreated;
-    const d = db();
-    const c = jc ? d.courses.find((x) => x.id === jc.id) : null;
-    if (!c) return '';
-    const qr = (d.qr_codes || []).filter((x) => x.courseId === c.id).length;
-    const rep = (d.course_reports || []).some((x) => x.courseId === c.id);
-    const line = (ok, t) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '–'} ${t}</li>`;
-    return `
-      <div class="crl-done" role="status">
-        <div class="flex-between"><strong>✅ 교육이 만들어졌습니다</strong><button type="button" class="crl-x" id="crl-close" aria-label="확인 상자 닫기">✕</button></div>
-        <p>「${esc(c.title)}」 <small>${esc(c.id)} · ${esc(c.date)}</small></p>
-        <ul>
-          ${line(true, '강의 목록에 등록')}
-          ${line(qr >= 3, `신청 · 출석 · 만족도 QR ${qr}종`)}
-          ${line(rep && !!c.messengerText, '안내문 · 결과보고서 틀')}
-          ${line(c.noticeSent, c.noticeSent ? `안내 발송${jc.sent ? ` (${jc.sent.toLocaleString()}명)` : ''}` : '안내는 아직 보내지 않음')}
-        </ul>
-        <div class="crl-next"><button type="button" class="btn btn-sm btn-primary" data-crl-edit="${esc(c.id)}">수정 · 계획서 · 안내발송</button>
-        <button type="button" class="btn btn-sm btn-outline" data-crl-go="${esc(c.id)}">${{ 'edu-demand': '② 신청받기', 'edu-attend': '③ 교육 당일 화면으', 'edu-report': '④ 마무리' }[window.AI360V5.stageMenuForCourse(c)] || '진행 화면'}로 이동 →</button></div>
-      </div>`;
-  }
-
   function courseSideHTML() {
     const jc = state.justCreated;
     const isNew = (c) => !!jc && jc.id === c.id;
@@ -199,20 +175,17 @@
     return `
       <aside class="card crl" id="crl" aria-label="전체 강의 목록">
         <div class="flex-between mb-6"><h3>📚 전체 강의 <span class="crl-n">${list.length}</span></h3><button type="button" class="btn btn-xs btn-outline" id="crl-all">목록 화면 →</button></div>
-        <button type="button" class="btn btn-primary btn-block" id="cr-register" ${createReady(state.create) ? '' : 'disabled'}>+ 교육등록</button>
-        <p class="crl-hint">교육명 · 일자 · 강사를 입력하면 누를 수 있습니다.</p>
-        ${createdBoxHTML()}
         <input type="search" id="crl-q" class="form-input" placeholder="교육명 · 강사 · 주제 검색" aria-label="강의 검색" value="${esc(state.crlQ || '')}">
         <ul class="crl-list" id="crl-list">
           ${list.map((c) => {
             const n = Store.getCourseSummary(c.id).enrollList.length;
             return `<li class="crl-item ${isNew(c) ? 'new' : ''}" data-key="${esc(`${c.title} ${c.instructorName} ${c.topic} ${c.date}`.toLowerCase())}">
-              <button type="button" class="crl-main" data-crl-go="${esc(c.id)}" title="이 교육의 진행 화면으로 이동">
+              <button type="button" class="crl-main" data-crl-edit="${esc(c.id)}" title="교육 정보 수정 · 계획서 초안 · 안내발송">
                 <span class="crl-top"><span>${esc(c.date)}</span><span class="crl-st">${esc(Store.statusLabel(c.status))}</span>${c.required ? '<span class="req-badge">필수</span>' : ''}${isNew(c) ? '<span class="crl-new">방금 등록</span>' : ''}</span>
                 <strong>${esc(c.title)}</strong>
                 <small>${esc(c.instructorName)} · 신청 ${n}/${c.capacity}명</small>
               </button>
-              <button type="button" class="btn btn-xs btn-outline" data-crl-edit="${esc(c.id)}" aria-label="${esc(c.title)} 정보 수정">수정</button>
+              <button type="button" class="btn btn-xs btn-outline" data-crl-go="${esc(c.id)}" aria-label="${esc(c.title)} 다음 단계 화면으로 이동" title="이 교육의 진행 화면으로 이동">다음</button>
             </li>`;
           }).join('')}
         </ul>
@@ -231,7 +204,6 @@
     }));
     container.querySelectorAll('[data-crl-edit]').forEach((b) => b.addEventListener('click', () => { readCreateForm(container); window.AI360AdminViews.openCourseEditModal(b.dataset.crlEdit); }));
     q('#crl-all')?.addEventListener('click', () => { readCreateForm(container); Store.setActiveMenu('list-courses'); window.scrollTo({ top: 0 }); });
-    q('#crl-close')?.addEventListener('click', () => { state.justCreated = null; readCreateForm(container); renderInstructors(container); });
     const box = q('#crl-q');
     const filter = () => {
       state.crlQ = box.value; const k = box.value.trim().toLowerCase(); let n = 0;
@@ -260,7 +232,7 @@
         <div>
           <span class="section-eyebrow">① 교육 만들기</span>
           <h1 class="page-title">교육 만들기</h1>
-          <p class="page-desc">교육명 · 일자 · 강사를 입력하고 [교육등록]을 누르세요. 계획서 초안과 안내발송은 등록 후 [수정]에서 합니다</p>
+          <p class="page-desc">교육명 · 일자 · 강사를 입력하고 [교육등록]을 누르세요. 계획서 초안과 안내발송은 등록 후 목록에서 교육명을 눌러 합니다</p>
         </div>
         <div class="head-actions">${aiModeChip()}</div>
       </div>
@@ -290,7 +262,9 @@
               </div>
               ${ins ? `<div class="ins-chip">👤 <strong>${esc(ins.name)}</strong> ${esc(ins.title)} · ${esc(ins.org)} ${insSat ? `· ${starsView(insSat.v)} <strong>${insSat.v.toFixed(2)}</strong> <small>(${esc(insSat.src)})</small>` : '<small class="text-muted">· 평가 이력 없음</small>'}</div>` : (f.insFree ? '<div class="ins-chip free">✍️ 강사풀에 없는 강사 — 이름만 기록됩니다</div>' : '')}
             </div>
-            <div class="cr-defaults"><strong>기본 설정</strong> ${esc(f.topic)} · ${esc(f.target)} · ${esc(f.startTime)}~${esc(f.endTime)} · ${esc(f.place)} · 정원 ${esc(f.capacity)}명<br><small>등록한 뒤 오른쪽 「전체 강의」의 [수정]에서 바꿀 수 있습니다.</small></div>
+            <div class="cr-defaults"><strong>기본 설정</strong> ${esc(f.topic)} · ${esc(f.target)} · ${esc(f.startTime)}~${esc(f.endTime)} · ${esc(f.place)} · 정원 ${esc(f.capacity)}명<br><small>등록한 뒤 오른쪽 「전체 강의」에서 교육명을 누르면 바꿀 수 있습니다.</small></div>
+            <button type="button" class="btn btn-primary btn-block" id="cr-register" ${ready ? '' : 'disabled'}>+ 교육등록</button>
+            <p class="crl-hint">교육명 · 일자 · 강사를 입력하면 누를 수 있습니다.</p>
           </div>
       </div>
       ${courseSideHTML()}
@@ -962,7 +936,7 @@
     const hit = (db().instructors || []).find((x) => raw === `${x.name} (${x.org})` || raw === x.name);
     if (hit) { c.insId = hit.id; c.insFree = ''; }
     else { c.insId = ''; c.insFree = raw; }
-    // 교육 주제: 교육명에 드러나면 그것으로, 아니면 강사의 주 전공으로 (등록 후 [수정]에서 변경)
+    // 교육 주제: 교육명에 드러나면 그것으로, 아니면 강사의 주 전공으로 (등록 후 수정 창에서 변경)
     if (!c.topicTouched) c.topic = guessTopic(c.title) || (hit && hit.topics[0]) || TOPICS[0];
     return c;
   }
@@ -998,7 +972,7 @@
     };
   }
 
-  /* 교육 만들기 — 왼쪽에 입력하고 오른쪽 목록 위의 [교육등록]으로 등록. 계획서 초안 · 안내발송은 [수정] 창에서 */
+  /* 교육 만들기 — 왼쪽에 입력하고 아래 [교육등록]으로 등록. 계획서 초안 · 안내발송은 목록에서 교육명을 눌러 여는 수정 창에서 */
   const createReady = (f) => !!(f.title.trim() && f.date && createInsLabel(f).trim());
   function courseToForm(c) {
     const ins = (db().instructors || []).find((x) => x.name === c.instructorName && x.org === c.instructorOrg);
@@ -1006,7 +980,7 @@
       required: !!c.required, reqGroups: (c.reqGroups || []).slice(), insId: ins ? ins.id : '', insFree: ins ? '' : c.instructorName };
   }
 
-  /* 「전체 강의」 [수정] 창에서 쓰는 기능 — 강사 섭외 확정 · 교재 공개 · 계획서 초안 */
+  /* 「전체 강의」에서 교육명을 누르면 열리는 수정 창에서 쓰는 기능 — 강사 섭외 확정 · 교재 공개 · 계획서 초안 */
   const recOfCourse = (id) => (db().recruitments || []).find((x) => x.courseId === id);
   const matsOfCourse = (id) => (db().materials || []).filter((m) => m.courseId === id);
 
@@ -1048,21 +1022,33 @@
     savePlanText(id, text);
   }
 
-  function printPlanText(text) {
-    const lines = (text || '').split('\n');
-    window.AI360App.printA4Document(`
-      <div class="official-doc-sheet">
-        <div class="doc-sample-watermark">[시연용 샘플 · AI 초안 기반]</div>
-        <div class="doc-header-org">${window.AI360Config.ORG_NAME.split('').join(' ')}</div>
-        <div class="doc-sub-meta"><span>작성: ${DEPT_NAME}</span><span>작성일: ${esc(Store.nowStr().slice(0, 10))}</span></div>
-        <h1 class="doc-main-title">${esc(lines[0] || '교육계획서')}</h1>
-        <div class="ai-doc-body">${AI.renderText(lines.slice(1).join('\n'))}</div>
-      </div>`);
+  /* 교육계획서 A4 — 한글 「교육계획서」 서식과 같은 모양 (제목 띠 · □ 항목 · ㅇ 내용)
+   * 예전 형식(■ · ○)으로 저장된 계획서도 같은 모양으로 인쇄됨 */
+  function planSheetHTML(text) {
+    const lines = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const title = (lines.shift() || '교육 실시 계획').replace(/^[<■□#\s]+|[>\s]+$/g, '');
+    const dept = lines.length && /^-\s*.+\s*-$/.test(lines[0]) ? lines.shift().replace(/^-\s*|\s*-$/g, '') : DEPT_NAME;
+    const body = lines.map((l) => {
+      let m = l.match(/^[□■]\s*(.+)$/);
+      if (m) { const kv = m[1].match(/^([^:：]+?)\s*[:：]\s*(.+)$/); return `<div class="ph-h"><span class="ph-b">□</span><span><b>${esc(kv ? kv[1] : m[1])}</b>${kv ? ` : ${esc(kv[2])}` : ''}</span></div>`; }
+      m = l.match(/^(?:[ㅇ○◦]\s*|o\s+)(.+)$/);
+      if (m) return `<div class="ph-li"><span class="ph-b">ㅇ</span><span>${esc(m[1])}</span></div>`;
+      m = l.match(/^[-·]\s*(.+)$/);
+      if (m) return `<div class="ph-sub"><span class="ph-b">-</span><span>${esc(m[1])}</span></div>`;
+      return `<div class="ph-p">${esc(l)}</div>`;
+    }).join('');
+    return `<div class="official-doc-sheet plan-hwp"><h1 class="ph-title">${esc(title)}</h1><div class="ph-dept">- ${esc(dept)} -</div>${body}</div>`;
   }
+  const printPlanText = (text) => window.AI360App.printA4Document(planSheetHTML(text));
 
   async function draftPlanForCourse(id) {
-    const f = courseToForm(db().courses.find((x) => x.id === id));
-    const r = await AI.run('course_plan', planContext(f, f.insId ? Ext.getInstructorById(f.insId) : null));
+    const c = db().courses.find((x) => x.id === id);
+    const f = courseToForm(c);
+    const ctx = planContext(f, f.insId ? Ext.getInstructorById(f.insId) : null);
+    if (!f.insId) ctx.instructor = `${c.instructorName}${c.instructorOrg ? ` (${c.instructorOrg})` : ''}`;
+    ctx.target = window.AI360Seed.formatTargetSummary(c);
+    ctx.purpose = c.purpose === `${c.topic} 실무 역량 강화` ? '' : (c.purpose || ''); // 자동으로 채워진 기본 문구는 제외
+    const r = await AI.run('course_plan', ctx);
     setCoursePlanText(id, r.text);
     return r;
   }
@@ -1957,6 +1943,7 @@
     setCoursePlanText,
     draftPlanForCourse,
     printPlanText,
+    planSheetHTML,
     renderAdminAIMenu,
     renderStudentCoach,
     injectStudentCoachBanner,

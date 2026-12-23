@@ -89,7 +89,8 @@
   function defaultGroups(course) {
     const t = String(course.targetType || '');
     if (/^간부/.test(t)) return ['E'];
-    if (/^(리더|실무자)/.test(t)) return ['O'];
+    if (t === 'AI리더') return ['L'];
+    if (t === '기타' || /^(리더|실무자)/.test(t)) return ['O'];
     return ['T'];
   }
   function reqGroupsOf(course) {

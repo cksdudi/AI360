@@ -1490,7 +1490,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
           <div class="gs-num">AI ①</div>
           <div class="gs-body">
             <h4>① 교육 만들기</h4>
-            <p>AI 강사 추천 · 교육등록 · [수정]에서 계획서 초안 · 안내발송</p>
+            <p>AI 강사 추천 · 교육등록 · 교육명을 눌러 계획서 초안 · 안내발송</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="ai1">교육 만들기 →</button>
         </div>
@@ -1642,10 +1642,18 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
     }
     printRoot.innerHTML = sheetHTML;
     document.body.classList.add('printing-a4-doc');
+    // 한글 서식 문서는 모든 쪽의 여백을 한글 파일과 같게 (위 · 좌우 25mm)
+    let pageStyle = null;
+    if (printRoot.querySelector('.plan-hwp')) {
+      pageStyle = document.createElement('style');
+      pageStyle.textContent = '@page { size: A4 portrait; margin: 25mm 25mm 20mm; }';
+      document.head.appendChild(pageStyle);
+    }
     setTimeout(() => {
       window.print();
       setTimeout(() => {
         document.body.classList.remove('printing-a4-doc');
+        if (pageStyle) pageStyle.remove();
       }, 400);
     }, 120);
   }

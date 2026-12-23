@@ -210,6 +210,7 @@
     container.querySelector('#btn-notice-quick')?.addEventListener('click', () => {
       const res = Store.sendCourseNotice(course.id);
       if (res.ok) showToast(`대상자 ${res.eligibleCount}명의 알림함에 교육 안내가 발송되었습니다.`, 'success');
+      else showToast(res.message, 'warning');
     });
     container.querySelector('#btn-roster-xlsx')?.addEventListener('click', () => {
       const rows = [['연번', '소속기관', '실·국', '부서', '직급', '성명', '서명']];

@@ -147,8 +147,18 @@
     return course.targetType;
   }
 
+  // 교육 대상 4구분 — 간부 · AI리더 · 기타는 「교육생」 명단의 교육대상 구분 체크를 따름
+  const TARGET_TYPES = ['전직원', '간부', 'AI리더', '기타'];
   function isEmployeeEligibleForCourse(emp, course) {
     switch (course.targetType) {
+      case '간부':
+      case 'AI리더':
+      case '기타': {
+        const key = { 간부: 'E', AI리더: 'L', 기타: 'O' }[course.targetType];
+        if (window.AI360Req) return !!window.AI360Req.flags(emp)[key];
+        return key === 'E' ? emp.rank === '과장' : key === 'O' ? emp.rank !== '과장' : false;
+      }
+      // 아래는 이전에 만든 교육에 남아 있는 구분
       case '전직원':
         return true;
       case '간부(과장급 이상)':
@@ -980,6 +990,7 @@
     buildPlanDocTemplate,
     buildNoticeTemplates,
     formatTargetSummary,
+    TARGET_TYPES,
     isEmployeeEligibleForCourse,
     createAssessmentRecord,
     buildSeedDatabase

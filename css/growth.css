@@ -163,12 +163,6 @@
 .crl-st { background: #eef2f7; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
 .crl-new { background: #15803d; color: #fff; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
 .crl-item.new { background: #f0fdf4; border-top-color: #86efac; }
-.crl-done { background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 12px; margin-bottom: 10px; font-size: 13px; }
-.crl-done p { margin: 6px 0; line-height: 1.45; }
-.crl-done ul { list-style: none; margin: 0 0 10px; padding: 0; line-height: 1.7; }
-.crl-done li.ok { color: #166534; }
-.crl-done li.no { color: var(--text-sub); }
-.crl-x { background: none; border: 0; cursor: pointer; padding: 4px 6px; color: var(--text-sub); }
 .plan-form label.toggle-inline { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }
 .plan-form label.toggle-inline input { flex: none; width: 16px; height: 16px; margin: 0; }
 @media (max-width: 1180px) { .crl-wrap { grid-template-columns: minmax(0, 1fr); } .crl { position: static; max-height: none; } .crl-list { max-height: 420px; } }
@@ -202,8 +196,47 @@
 .cs-detail .ws-tab-body { box-shadow: none; border: 1px solid #e2e8f0; }
 @media (min-width: 1181px) and (max-width: 1500px) { .cs-split { grid-template-columns: 280px minmax(0, 1fr); } .cs-detail .doc-editor-preview-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1180px) { .cs-split { grid-template-columns: minmax(0, 1fr); } .cs-list { position: static; max-height: none; } .cs-items { max-height: 340px; } }
-.crl-hint { margin: 6px 0 10px; font-size: 12.5px; color: var(--text-sub); }
+.crl-hint { margin: 0; font-size: 12.5px; color: var(--text-sub); }
 #cr-register:not(:disabled) + .crl-hint { display: none; }
-#cr-register { margin: 6px 0 10px; }
-#cr-register:disabled { margin-bottom: 0; }
-.crl-next { display: flex; flex-wrap: wrap; gap: 8px; }
+#cr-register { margin-top: 6px; padding: 12px; }
+
+/* 교육계획서 A4 — 한글 서식과 같은 모양 */
+.plan-hwp { font-family: "함초롬바탕", "HCR Batang", "함초롬바탕 확장", "바탕", Batang, "Noto Serif KR", "Noto Serif CJK KR", serif; font-size: 15pt; line-height: 1.6; color: #000; }
+.plan-hwp .ph-title { margin: 0 0 3mm; padding: 2mm 1mm; text-align: center; font-family: "HY헤드라인M", "HYHeadLine-Medium", "HYHeadLine M", "맑은 고딕", "Malgun Gothic", "Noto Sans CJK KR", sans-serif; font-size: 20pt; font-weight: 700; font-synthesis: none; line-height: 1.5; letter-spacing: -0.03em; border-top: 1mm solid #0033ff; border-bottom: 1mm solid #0033ff; background: linear-gradient(to bottom, #95e3fd, #ffffff 50%, #95e3fd); word-break: keep-all; }
+.plan-hwp .ph-dept { text-align: right; font-family: "맑은 고딕", "Malgun Gothic", "Noto Sans CJK KR", sans-serif; font-size: 13pt; }
+.plan-hwp .ph-h, .plan-hwp .ph-li, .plan-hwp .ph-sub { display: flex; word-break: keep-all; }
+.plan-hwp .ph-h { margin-top: 9mm; break-after: avoid; }
+.plan-hwp .ph-dept + .ph-h { margin-top: 4mm; }
+.plan-hwp .ph-h b { font-family: "HY헤드라인M", "HYHeadLine-Medium", "HYHeadLine M", "맑은 고딕", "Malgun Gothic", "Noto Sans CJK KR", sans-serif; font-weight: 700; font-synthesis: none; }
+.plan-hwp .ph-b { flex: none; width: 7mm; }
+.plan-hwp .ph-li { margin-top: 4mm; padding-left: 3mm; font-weight: 700; break-inside: avoid; }
+.plan-hwp .ph-li .ph-b { font-weight: 400; }
+.plan-hwp .ph-sub { margin-top: 2mm; padding-left: 10mm; font-size: 14pt; }
+.plan-hwp .ph-p { margin-top: 3mm; padding-left: 3mm; }
+@media print {
+  html, body.printing-a4-doc { background: #fff !important; min-height: 0 !important; height: auto !important; }
+  body.printing-a4-doc .official-doc-sheet.plan-hwp { padding: 0 !important; page-break-inside: auto !important; } /* 여백은 app.js printA4Document에서 25mm로 지정 */
+}
+
+/* 수정 창 — 계획서 글(왼쪽) + 한글 서식 미리보기(오른쪽) */
+.modal-dialog.ce-wide { max-width: 1180px; width: min(1180px, 96vw); }
+.ce-plan-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.ce-plan-split[hidden] { display: none; }
+.ce-plan-split textarea { height: auto; min-height: 420px; resize: none; line-height: 1.7; }
+.ce-paper { background: #fff; border: 1px solid #cbd5e1; box-shadow: 0 4px 14px rgba(15, 23, 42, .12); aspect-ratio: 210 / 297; overflow: auto; align-self: start; }
+.ce-paper .plan-hwp, .rep-paper .plan-hwp { width: 794px; max-width: none; min-height: 1120px; margin: 0; border: 0; box-shadow: none; padding: 94px 94px 76px; }
+@media (max-width: 860px) { .ce-plan-split { grid-template-columns: minmax(0, 1fr); } .ce-plan-split textarea { min-height: 260px; } }
+
+/* 교육 결과보고서 A4 — 한글 서식과 같은 모양 */
+.hwp-report { line-height: 1.55; }
+.hwp-report .ph-h { margin-top: 8mm; }
+.hwp-report .ph-h strong { font-weight: 700; }
+.hwp-report .ph-li { margin-top: 3.8mm; }
+.hwp-report .ph-note { margin-top: 1mm; padding: 1mm 2mm; border: 0.3mm dashed #000; font-family: "맑은 고딕", "Malgun Gothic", "Noto Sans CJK KR", sans-serif; font-size: 10pt; line-height: 1.5; word-break: keep-all; break-inside: avoid; }
+.hwp-report .ph-note > div { display: flex; gap: 1.5mm; }
+.hwp-report .ph-photos { break-inside: avoid; }
+.hwp-report .ph-photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 4mm; }
+.hwp-report figure { margin: 0; break-inside: avoid; }
+.hwp-report figure img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #f8fafc; border: 0.2mm solid #94a3b8; }
+.hwp-report figcaption { margin-top: 1mm; text-align: center; font-size: 11pt; }
+.rep-paper { width: 100%; max-width: 794px; margin: 0 auto; background: #fff; box-shadow: 0 4px 14px rgba(15, 23, 42, .12); overflow: hidden; }
