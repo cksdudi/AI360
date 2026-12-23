@@ -3,7 +3,7 @@
  *  [담당자] 7. 강사 섭외·관리(AI 추천·섭외 파이프라인·강사평가)  8. AI 보고 비서(기관장 보고 초안)
  *           9. e사람 연계(상시학습 자동 반영)                    10. AI 모델 연결 설정
  *  [교육생] AI 학습 코치(진단 해석·맞춤 학습경로·상시학습 80시간 계획)
- *  [교육 워크스페이스 연동] 만족도 자유의견 AI 요약 · 결과보고서 AI 초안
+ *  [교육 워크스페이스 연동] 결과보고서 AI 초안
  */
 (function () {
   'use strict';
@@ -38,7 +38,6 @@
     reportAI: null,
     compare: { presetB: 'ollama-exaone', a: null, b: null },
     coach: {},       // empId -> AI 결과
-    satAI: {},       // courseId -> AI 결과
     letterAI: null
   };
 
@@ -141,7 +140,7 @@
     const d = new Date(Date.now() + 14 * 86400000);
     const pad = (n) => String(n).padStart(2, '0');
     return {
-      title: '', date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, insId: '', insFree: '', confirmed: true,
+      title: '', date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, insId: '', insFree: '', confirmed: false,
       topic: TOPICS[0], startTime: '14:00', endTime: '17:00', place: `정부세종청사 ${window.AI360Config.ORG_NAME} 대회의실`,
       capacity: 40, target: '전직원', hasMaterials: false, required: false, rctId: ''
     };
@@ -159,7 +158,7 @@
     const ins = Ext.getInstructorById(r.instructorId);
     c.rctId = r.id;
     c.title = (r.courseTitle || '').replace(/^\(가칭\)\s*/, '');
-    c.topic = r.topic || c.topic;
+    if (r.topic) { c.topic = r.topic; c.topicTouched = true; }
     c.date = r.proposedDate || c.date;
     c.insId = ins ? ins.id : '';
     c.confirmed = Ext.RECRUIT_STAGES.indexOf(r.stage) >= 2;
@@ -298,21 +297,9 @@
                 <button type="button" class="btn btn-sm btn-outline" id="cr-btn-pool">🎤 강사풀에서 고르기</button>
               </div>
               ${ins ? `<div class="ins-chip">👤 <strong>${esc(ins.name)}</strong> ${esc(ins.title)} · ${esc(ins.org)} ${insSat ? `· ${starsView(insSat.v)} <strong>${insSat.v.toFixed(2)}</strong> <small>(${esc(insSat.src)})</small>` : '<small class="text-muted">· 평가 이력 없음</small>'}</div>` : (f.insFree ? '<div class="ins-chip free">✍️ 강사풀에 없는 강사 — 이름만 기록됩니다</div>' : '')}
-              <label class="toggle-inline mt-6"><input type="checkbox" id="cr-confirmed" ${f.confirmed ? 'checked' : ''}> <span>강사 <strong>섭외 확정</strong> (수락 받음)</span></label>
             </div>
-            <details class="optional-box" id="cr-adv">
-              <summary>⚙️ 상세 설정 <small class="text-muted">— 기본값이 채워져 있어 바꿀 때만 엽니다</small></summary>
-              <div class="form-grid-2 mt-8">
-                <label><span class="form-label">교육 주제</span><select id="cr-topic" class="form-select">${TOPICS.map((t) => `<option ${t === f.topic ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-                <label><span class="form-label">교육 대상</span><select id="cr-target" class="form-select">${TARGET_TYPES.map((t) => `<option ${t === f.target ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
-                <label><span class="form-label">시작</span><input id="cr-start" type="time" class="form-input" value="${esc(f.startTime)}"></label>
-                <label><span class="form-label">종료</span><input id="cr-end" type="time" class="form-input" value="${esc(f.endTime)}"></label>
-                <label><span class="form-label">장소</span><input id="cr-place" class="form-input" value="${esc(f.place)}"></label>
-                <label><span class="form-label">정원</span><input id="cr-cap" type="number" min="5" class="form-input" value="${esc(f.capacity)}"></label>
-              </div>
-              <label class="toggle-inline mt-8"><input type="checkbox" id="cr-mat" ${f.hasMaterials ? 'checked' : ''}> <span>강사 <strong>교재</strong>를 받아 공개합니다 (체크하면 교재 요청이 자동 생성)</span></label>
-            </details>
             </fieldset>
+            <div class="cr-defaults"><strong>${done ? '등록된 설정' : '기본 설정'}</strong> ${esc(f.topic)} · ${esc(f.target)} · ${esc(f.startTime)}~${esc(f.endTime)} · ${esc(f.place)} · 정원 ${esc(f.capacity)}명<br><small>${done ? '바꾸려면 오른쪽 「전체 강의」에서 [수정]을 누르세요.' : '등록한 뒤 오른쪽 「전체 강의」의 [수정]에서 바꿀 수 있습니다.'}</small></div>
             ${done ? `<div class="cr-done-bar"><span>✓ <strong>등록된 교육</strong> <small>${esc(done.id)}</small></span><span class="btn-row"><button type="button" class="btn btn-xs btn-outline" id="cr-modify">정보 수정</button><button type="button" class="btn btn-xs btn-outline" id="cr-new">+ 새 교육 입력</button></span></div>` : ''}
             <div class="cr-actions">
               <button type="button" class="btn btn-primary" id="cr-register" ${ready && !done ? '' : 'disabled'}>${done ? '✓ 등록됨' : '교육등록'}</button>
@@ -322,7 +309,7 @@
             <p class="text-muted mt-6">${!ready ? '교육명 · 일자 · 강사를 입력하면 버튼을 누를 수 있습니다.'
               : !done ? '[교육등록]을 누르면 QR 3종 · 안내문이 만들어집니다. [안내발송]은 등록한 뒤에 누를 수 있습니다.'
               : done.noticeSent ? '안내를 보냈습니다. 신청 현황은 「② 신청받기」에서 확인하세요.'
-              : '등록했습니다. 대상자에게 알리려면 [안내발송]을 누르세요. 나중에 「② 신청받기」에서 보내도 됩니다.'}</p>
+              : '등록했습니다. 시간 · 장소 · 정원을 바꿀 것이 있으면 [수정]에서 먼저 고친 뒤 [안내발송]을 누르세요.'}</p>
           </div>
           <div class="plan-out">
             <div class="flex-between mb-6">
@@ -603,7 +590,7 @@
       if (state.create.courseId) resetCreate();
       const c = state.create;
       c.insId = ins.id; c.insFree = '';
-      if (state.recForm.topic && state.recOpen && state.recResult) c.topic = state.recForm.topic; else if (ins.topics[0]) c.topic = ins.topics[0];
+      if (state.recForm.topic && state.recOpen && state.recResult) { c.topic = state.recForm.topic; c.topicTouched = true; } else if (!c.topicTouched) c.topic = guessTopic(c.title) || ins.topics[0] || c.topic;
       state.poolSel = []; state.recPick = null; state.recOpen = false;
       if (state.createText) state.createStale = true;
       showToast(`${ins.name} 강사를 선택했습니다. 일자 · 교육명을 확인하고 등록하세요.`, 'success');
@@ -988,30 +975,30 @@
   }
 
   /* ---------------- 4. 교육계획서 초안 (① 교육 만들기에 내장) ---------------- */
+  const TOPIC_HINTS = [['바이브', '바이브코딩'], ['프롬프트', '프롬프트 엔지니어링'], ['에이전트', 'AI 에이전트'], ['자동화', 'AI 업무 자동화'], ['데이터', '데이터 분석'], ['리더십', '관리자 AI 리더십'],
+    ['관리자', '관리자 AI 리더십'], ['제조', '산업 AI·제조 AX'], ['생성형', '생성형 AI 활용'], ['정책', 'AI 정책·전략'], ['윤리', 'AI 입문'], ['입문', 'AI 입문']];
+  function guessTopic(title) {
+    const x = String(title || '');
+    const hit = TOPICS.find((k) => x.includes(k)) || (TOPIC_HINTS.find(([k]) => x.includes(k)) || [])[1];
+    return TOPICS.includes(hit) ? hit : '';
+  }
+
   function readCreateForm(container) {
     const q = (s) => container.querySelector(s);
     const c = state.create;
     if (c.courseId || !q('#cr-title')) return c; // 등록한 뒤에는 저장된 교육 정보를 그대로 씀
     c.title = q('#cr-title').value;
     c.date = q('#cr-date').value;
-    c.confirmed = !!q('#cr-confirmed')?.checked;
-    c.topic = q('#cr-topic').value;
-    const targetChanged = c.target !== q('#cr-target').value;
-    c.target = q('#cr-target').value;
-    c.startTime = q('#cr-start').value || c.startTime;
-    c.endTime = q('#cr-end').value || c.endTime;
-    c.place = q('#cr-place').value;
-    c.capacity = Number(q('#cr-cap').value) || 40;
-    c.hasMaterials = !!q('#cr-mat')?.checked;
     const rq = container.querySelector('input[name="cr-required"]');
     if (rq) c.required = rq.checked;
-    if (targetChanged) c.reqGroups = null; // 신청 대상이 바뀌면 교육대상 구분을 다시 추천
-    else if (container.querySelector('input[name="cr-reqg"]')) c.reqGroups = window.AI360Req.readPicker(container, 'cr-reqg');
+    if (container.querySelector('input[name="cr-reqg"]')) c.reqGroups = window.AI360Req.readPicker(container, 'cr-reqg');
     // 강사 칸: 강사풀과 일치하면 연결, 아니면 자유 입력
     const raw = q('#cr-ins').value.trim();
     const hit = (db().instructors || []).find((x) => raw === `${x.name} (${x.org})` || raw === x.name);
-    if (hit) { if (c.insId !== hit.id) { c.insId = hit.id; c.insFree = ''; if (!c.topicTouched && hit.topics[0]) c.topic = hit.topics[0]; } }
+    if (hit) { c.insId = hit.id; c.insFree = ''; }
     else { c.insId = ''; c.insFree = raw; }
+    // 교육 주제: 교육명에 드러나면 그것으로, 아니면 강사의 주 전공으로 (등록 후 [수정]에서 변경)
+    if (!c.topicTouched) c.topic = guessTopic(c.title) || (hit && hit.topics[0]) || TOPICS[0];
     return c;
   }
 
@@ -1057,15 +1044,70 @@
     state.createJob = (state.createJob || 0) + 1; // 작성 중이던 초안이 새 입력칸에 들어오지 않도록
   }
 
+  function courseToForm(c) {
+    const ins = (db().instructors || []).find((x) => x.name === c.instructorName && x.org === c.instructorOrg);
+    return { title: c.title, date: c.date, topic: c.topic, target: c.targetType, startTime: c.startTime, endTime: c.endTime, place: c.place, capacity: c.capacity,
+      required: !!c.required, reqGroups: (c.reqGroups || []).slice(), insId: ins ? ins.id : '', insFree: ins ? '' : c.instructorName };
+  }
+
+  /* 「전체 강의」 [수정] 창에서 쓰는 기능 — 강사 섭외 확정 · 교재 공개 · 계획서 초안 */
+  const recOfCourse = (id) => (db().recruitments || []).find((x) => x.courseId === id);
+  const matsOfCourse = (id) => (db().materials || []).filter((m) => m.courseId === id);
+
+  function courseExtras(id) {
+    const c = db().courses.find((x) => x.id === id); const rec = recOfCourse(id); const mats = matsOfCourse(id);
+    return {
+      confirmed: typeof c.instructorConfirmed === 'boolean' ? c.instructorConfirmed : (rec ? Ext.RECRUIT_STAGES.indexOf(rec.stage) >= 2 : true),
+      materials: c.hasMaterials === true || mats.length > 0,
+      materialsLocked: mats.some((m) => m.status !== '요청'), // 이미 받은 교재가 있으면 끌 수 없음
+      planText: (((db().course_reports || []).find((r) => r.courseId === id) || {}).plan || {}).aiText || ''
+    };
+  }
+
+  function saveCourseExtras(id, next) {
+    const c = db().courses.find((x) => x.id === id); const now = courseExtras(id); const changed = [];
+    if (next.confirmed !== now.confirmed) {
+      c.instructorConfirmed = next.confirmed; changed.push('강사 섭외 확정');
+      let rec = recOfCourse(id); const S = Ext.RECRUIT_STAGES;
+      if (rec && next.confirmed) { // 강사를 바꾼 경우 섭외 기록도 새 강사로 (예전 강사 이름으로 되돌아가지 않게)
+        const cur = (db().instructors || []).find((x) => x.name === c.instructorName && x.org === c.instructorOrg);
+        if (cur) rec.instructorId = cur.id; else rec = null;
+      }
+      if (rec && next.confirmed) ['수락', '확정(과정 배정)'].forEach((st) => { if (S.indexOf(rec.stage) < S.indexOf(st)) Ext.advanceRecruitment(rec.id, st); });
+      if (rec && !next.confirmed && ['수락', '확정(과정 배정)'].includes(rec.stage)) { rec.stage = '섭외 요청'; (rec.history = rec.history || []).push({ stage: '섭외 요청', at: Store.nowStr() }); }
+    }
+    if (next.materials !== now.materials && !now.materialsLocked) {
+      const d = db(); c.hasMaterials = next.materials; changed.push('교재 공개');
+      if (!Array.isArray(d.materials)) d.materials = [];
+      if (next.materials) d.materials.push(materialRequest(c));
+      else d.materials = d.materials.filter((m) => m.courseId !== id);
+    }
+    if (changed.length) { Store.addAuditLog('교육 정보 수정', `관리자 — 「${c.title}」(${c.id}) ${changed.join('·')} 수정`); Store.saveDB(true); }
+    return changed;
+  }
+
+  const materialRequest = (c) => ({ id: `MAT-${c.id}-1`, courseId: c.id, title: `${c.title} 강의교안`, fileName: '', size: 0, source: `${c.instructorName} 강사`, status: '요청', requestedAt: Store.nowStr(), receivedAt: null, publishedAt: null, dataURL: null });
+
+  function setCoursePlanText(id, text) {
+    savePlanText(id, text);
+    if (state.create && state.create.courseId === id) { state.createText = text; state.createEdited = true; state.createStale = false; }
+  }
+
+  async function draftPlanForCourse(id) {
+    const f = courseToForm(db().courses.find((x) => x.id === id));
+    const r = await AI.run('course_plan', planContext(f, f.insId ? Ext.getInstructorById(f.insId) : null));
+    setCoursePlanText(id, r.text);
+    if (state.create && state.create.courseId === id) { state.createAI = r; state.createEdited = false; }
+    return r;
+  }
+
   // 등록한 교육을 [정보 수정]으로 고쳤거나 삭제했을 때 화면을 맞춤
   function syncCreated() {
     const f = state.create;
     if (!f.courseId) return;
     const c = createdCourse();
     if (!c) { resetCreate(); return; }
-    const ins = (db().instructors || []).find((x) => x.name === c.instructorName && x.org === c.instructorOrg);
-    Object.assign(f, { title: c.title, date: c.date, topic: c.topic, target: c.targetType, startTime: c.startTime, endTime: c.endTime, place: c.place, capacity: c.capacity,
-      required: !!c.required, reqGroups: (c.reqGroups || []).slice(), insId: ins ? ins.id : '', insFree: ins ? '' : c.instructorName });
+    Object.assign(f, courseToForm(c));
   }
 
   function savePlanText(courseId, text) {
@@ -1102,7 +1144,7 @@
     }
     state.createBusy = false;
     const now = document.querySelector('#cr-title') ? container : null;
-    if (now && now.isConnected) { readCreateForm(now); renderInstructors(now); }
+    if (now && now.isConnected) redrawCreate(now);
   }
 
   // ① 교육등록 — 등록만 하고 안내는 보내지 않음
@@ -1116,7 +1158,7 @@
       title: f.title, purpose: purposeOf(text, f.topic), targetType: f.target, topic: f.topic,
       instructorName: ins ? ins.name : f.insFree, instructorOrg: ins ? ins.org : '', instructorTitle: ins ? ins.title : '전문강사',
       date: f.date, startTime: f.startTime, endTime: f.endTime, place: f.place, capacity: f.capacity,
-      applyStart: Store.nowStr().slice(0, 10), applyEnd: f.date, required: !!f.required, reqGroups: f.reqGroups || [], allowWalkIn: true, hasMaterials: f.hasMaterials
+      applyStart: Store.nowStr().slice(0, 10), applyEnd: f.date, required: !!f.required, reqGroups: f.reqGroups || [], allowWalkIn: true, hasMaterials: false
     });
     course.instructorConfirmed = !!f.confirmed;
     // 섭외 이력 연결 — 별도 단계 없이 교육 등록과 함께 기록
@@ -1127,11 +1169,6 @@
       if (f.confirmed) {
         ['수락', '확정(과정 배정)'].forEach((st) => { if (Ext.RECRUIT_STAGES.indexOf(rec.stage) < Ext.RECRUIT_STAGES.indexOf(st)) Ext.advanceRecruitment(rec.id, st); });
       }
-    }
-    if (f.hasMaterials) {
-      const d = db();
-      if (!Array.isArray(d.materials)) d.materials = [];
-      d.materials.push({ id: `MAT-${course.id}-1`, courseId: course.id, title: `${course.title} 강의교안`, fileName: '', size: 0, source: `${course.instructorName} 강사`, status: '요청', requestedAt: Store.nowStr(), receivedAt: null, publishedAt: null, dataURL: null });
     }
     f.courseId = course.id;
     if (text) savePlanText(course.id, text);
@@ -1165,7 +1202,20 @@
   document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
   ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, () => { setTimeout(() => { pointerDown = false; }, 0); }, true));
   async function afterPointer() {
+    await new Promise((r) => setTimeout(r, 0)); // 다음 칸으로 커서가 옮겨진 뒤에
     for (let i = 0; pointerDown && i < 100; i++) await new Promise((r) => setTimeout(r, 20));
+  }
+
+  // 다시 그려도 지금 쓰고 있는 칸의 글자와 커서가 그대로 남게 함
+  function redrawCreate(container) {
+    const a = document.activeElement; const id = a && container.contains(a) ? a.id : '';
+    let pos = null; try { pos = id ? [a.selectionStart, a.selectionEnd] : null; } catch (e) { pos = null; }
+    readCreateForm(container);
+    const y = window.scrollY;
+    renderInstructors(container);
+    const n = id ? document.getElementById(id) : null;
+    if (n && !n.disabled) { n.focus({ preventScroll: true }); try { if (pos && pos[0] != null) n.setSelectionRange(pos[0], pos[1]); } catch (e) { /* 날짜 칸 등은 커서 위치가 없음 */ } }
+    if (window.scrollY !== y) window.scrollTo({ top: y, behavior: 'instant' });
   }
 
   function bindCreate(container) {
@@ -1181,17 +1231,15 @@
     ['#cr-title', '#cr-date', '#cr-ins'].forEach((id) => q(id)?.addEventListener('input', live));
     // 값이 바뀌는 순간(포커스를 옮길 때) 저장
     const pk = container.querySelector('.gx-pick'); if (pk) window.AI360Req.bindExclusive(pk);
-    container.querySelector('#cr-target')?.addEventListener('change', () => { if (state.create.required) { readCreateForm(container); rerender(); } });
     container.querySelectorAll('input[name="cr-required"]').forEach((r) => r.addEventListener('change', () => { readCreateForm(container); rerender(); }));
-    ['#cr-title', '#cr-date', '#cr-ins', '#cr-topic', '#cr-target', '#cr-start', '#cr-end', '#cr-place', '#cr-cap', '#cr-confirmed', '#cr-mat'].forEach((id) => {
+    ['#cr-title', '#cr-date', '#cr-ins'].forEach((id) => {
       q(id)?.addEventListener('change', async () => {
         readCreateForm(container);
-        if (id === '#cr-topic') state.create.topicTouched = true;
         state.createFailed = false;
-        if (state.createText && id !== '#cr-confirmed' && id !== '#cr-mat') state.createStale = true;
+        if (state.createText) state.createStale = true;
         await afterPointer();
         if (!container.isConnected || !q('#cr-title')) return; // 그사이 다른 화면으로 이동함
-        rerender();
+        redrawCreate(container);
       });
     });
     q('#cr-rct')?.addEventListener('change', (e) => {
@@ -1816,7 +1864,7 @@
   }
 
   /* =========================================================================
-   * [교육 워크스페이스 연동] 만족도 자유의견 AI 요약
+   * 만족도 응답을 AI 모델 비교용 자료로 정리
    * ========================================================================= */
   function satisfactionContext(summary) {
     return {
@@ -1829,32 +1877,14 @@
     };
   }
 
-  function satisfactionPanelHTML(summary) {
-    const cached = state.satAI[summary.course.id];
-    return `
-      <div class="ai-inline-box mb-16">
-        <div class="flex-between mb-8">
-          <div><strong>🤖 AI 자유의견 요약</strong> <span class="text-muted">— 자유의견 ${summary.satList.filter((s) => s.comment).length}건을 잘된 점·개선 요청·조치 제안으로 정리</span></div>
-          <button class="btn btn-sm btn-primary" id="btn-ai-sat-summary">${cached ? '다시 요약' : 'AI 요약 실행'}</button>
-        </div>
-        <div id="ai-sat-mount">${cached ? AI.resultPanelHTML(cached) : ''}</div>
-      </div>
-    `;
-  }
-
-  function bindSatisfactionPanel(container, summary) {
-    container.querySelector('#btn-ai-sat-summary')?.addEventListener('click', async () => {
-      const mount = container.querySelector('#ai-sat-mount');
-      state.satAI[summary.course.id] = await AI.runInto(mount, 'satisfaction_summary', satisfactionContext(summary));
-    });
-  }
-
   /* =========================================================================
    * [교육 워크스페이스 연동] 결과보고서 AI 초안
    * ========================================================================= */
   async function draftReport(container, summary) {
     const btn = container.querySelector('#btn-ai-report-draft');
     if (btn) { btn.disabled = true; btn.textContent = '🤖 AI 초안 작성 중…'; }
+    const typed = () => ['#rep-ach', '#rep-imp', '#rep-fut'].map((s) => container.querySelector(s)?.value || '').join('|');
+    const before = typed();
     const best = summary.satItemAvgs.slice().sort((a, b) => b.avg - a.avg)[0];
     const ctx = {
       course: summary.course.title,
@@ -1872,6 +1902,12 @@
       comments: summary.satList.map((s) => s.comment).filter((c) => c && c.trim())
     };
     const r = await AI.run('report_draft', ctx);
+    // 초안을 기다리는 동안 직접 고친 내용은 덮어쓰지 않음
+    if (Store.getSession().selectedCourseId === summary.course.id && container.querySelector('#rep-ach') && typed() !== before) {
+      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '🤖 AI 초안 다시 작성'; }
+      showToast('작성을 기다리는 동안 직접 고친 내용이 있어 AI 초안을 넣지 않았습니다. 필요하면 저장 후 [AI 초안 다시 작성]을 누르세요.', 'warning');
+      return;
+    }
     const p = r.parsed || {};
     const patch = {
       achievements: p.achievements || summary.docBundle.report.achievements,
@@ -2033,11 +2069,13 @@
   window.AI360AIViews = {
     openPipeline: () => { state.insTab = 'pipeline'; Store.setActiveMenu('admin-instructors'); },
     openGuideSend,
+    courseExtras,
+    saveCourseExtras,
+    setCoursePlanText,
+    draftPlanForCourse,
     renderAdminAIMenu,
     renderStudentCoach,
     injectStudentCoachBanner,
-    satisfactionPanelHTML,
-    bindSatisfactionPanel,
     draftReport,
     buildExecContext,
     satisfactionContext

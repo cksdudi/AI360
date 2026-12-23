@@ -1499,7 +1499,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
           <div class="gs-num">AI ②</div>
           <div class="gs-body">
             <h4>만족도 요약 → 결과보고</h4>
-            <p>자유의견 AI 요약 · 결과보고서 초안</p>
+            <p>결과보고서 AI 초안 · 한 번에 확정</p>
           </div>
           <button class="btn btn-sm btn-primary" data-guide-act="ai2">만족도 →</button>
         </div>
@@ -1601,10 +1601,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
         } else if (act === 'ai2') {
           Store.switchRole('admin');
           Store.setActiveMenu('edu-satisfaction', { selectedCourseId: 'CRS-002' });
-          setTimeout(() => {
-            document.querySelector('[data-ws-tab="satisfaction"]')?.click();
-            setTimeout(() => document.querySelector('#btn-ai-sat-summary')?.click(), 80);
-          }, 50);
+          setTimeout(() => document.querySelector('[data-ws-tab="report"]')?.click(), 50);
         } else if (act === 'ai3') {
           Store.switchRole('student', 'EMP-0085');
           Store.setActiveMenu('student-ai-coach');

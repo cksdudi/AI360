@@ -113,7 +113,10 @@
     const c = cfg || getConfig();
     const url = c.baseUrl.replace(/\/+$/, '') + '/chat/completions';
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), (opts.timeoutSec || c.timeoutSec || 60) * 1000);
+    // 내 PC에서 도는 모델은 느릴 수 있어 최소 3분까지 기다림
+    const isLocal = /\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(c.baseUrl);
+    const limitSec = opts.timeoutSec || Math.max(Number(c.timeoutSec) || 60, isLocal ? 180 : 0);
+    const timer = setTimeout(() => ctrl.abort(), limitSec * 1000);
     const headers = { 'Content-Type': 'application/json' };
     if (c.apiKey) headers.Authorization = `Bearer ${c.apiKey}`;
     try {
@@ -132,6 +135,9 @@
       if (!text.trim()) throw new Error('빈 응답');
       // 추론형 모델의 <think> 블록 제거
       return text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    } catch (e) {
+      if (ctrl.signal.aborted) throw new Error(`${limitSec}초 안에 답이 오지 않음 — PC 사양에 비해 모델이 크거나 다른 작업이 진행 중일 수 있습니다`);
+      throw e;
     } finally {
       clearTimeout(timer);
     }
@@ -576,7 +582,7 @@
       blocks.forEach(([a, b, k, c]) => { if (b > a) L.push(`○ ${t(a)}~${t(b)} [${k}] ${c}`.trim()); });
       L.push('■ 운영 방법');
       L.push('○ AI 360 신청 QR로 사전 신청, 당일 현장 QR로 출석(장소) 인증');
-      L.push('○ 종료 직후 만족도 QR(5문항+자유의견) 응답, AI 요약으로 결과보고서 자동 작성');
+      L.push('○ 종료 직후 만족도 QR(5문항+자유의견) 응답, 결과보고서 AI 초안 작성');
       L.push(`○ 수료자 상시학습 ${ctx.hours}시간 인정, e사람 자동 반영`);
       L.push('■ 이전 과정 개선 반영 사항');
       if ((ctx.previousSameTopic || []).length) ctx.previousSameTopic.forEach((pc) => L.push(`- 직전 「${pc.title}」 만족도 ${Number(pc.satAvg).toFixed(2)}점 · 수료율 ${Number(pc.completionRate).toFixed(1)}%`));

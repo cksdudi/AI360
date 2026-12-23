@@ -291,13 +291,11 @@
     return { ok: true, message: `수료 ${r.count}건(${r.hours}시간) e사람 반영 · 수료자 ${n}명 안내 발송` };
   }
 
-  // 단계 화면이 그려진 뒤 자동으로 해 두는 일 (만족도 AI 요약 · 결과보고서 AI 초안)
+  // 단계 화면이 그려진 뒤 자동으로 해 두는 일 (결과보고서 AI 초안)
   function bindWorkspaceExtras(container, summary) {
     if (!container.querySelector('#btn-complete-report') && !container.querySelector('#btn-ai-report-draft')) return;
     const course = summary.course;
     if (course.status === '결과보고 완료') return;
-    const satBtn = container.querySelector('#btn-ai-sat-summary');
-    if (satBtn && /AI 요약 실행/.test(satBtn.textContent)) setTimeout(() => satBtn.click(), 50);
     const rep = summary.docBundle && summary.docBundle.report;
     if (rep && !rep.aiDrafted && course.status === '만족도 조사') {
       rep.aiDrafted = true;

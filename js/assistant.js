@@ -842,7 +842,7 @@
     const pend = d.completions.filter((c) => c.employeeId === me() && !done.has(c.courseId)).map((c) => courseOf(c.courseId)).filter((c) => c && c.status === '만족도 조사');
     return {
       html: pend.length
-        ? `<p>응답할 만족도 조사가 <strong>${pend.length}건</strong> 있습니다.</p><div class="asst-list">${pend.map((c) => `<div class="asst-li"><span class="asst-tag">만족도</span><div><strong>${esc(c.title)}</strong><small>5문항 · 1분 · 자유의견은 AI가 요약해 다음 교육 개선에 반영</small></div></div>`).join('')}</div>`
+        ? `<p>응답할 만족도 조사가 <strong>${pend.length}건</strong> 있습니다.</p><div class="asst-list">${pend.map((c) => `<div class="asst-li"><span class="asst-tag">만족도</span><div><strong>${esc(c.title)}</strong><small>5문항 · 1분 · 자유의견은 다음 교육 개선에 반영</small></div></div>`).join('')}</div>`
         : '<p>남은 만족도 조사가 없습니다. 감사합니다! 의견은 다음 교육계획과 강사 추천에 반영됩니다.</p>',
       actions: [act('QR 출석 · 만족도 화면', go('student-qr'))], answered: true
     };

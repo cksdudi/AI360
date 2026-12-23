@@ -62,7 +62,6 @@
   let eduMetric = 'completed'; // 조직 계층별 지표: completed | rate
   let activeWorkspaceTab = 'qr'; // 'qr' | 'plan' | 'notice' | 'roster' | 'satisfaction' | 'report'
   let rosterSubTab = 'enrolled'; // 'enrolled' | 'unapplied' | 'completed' | 'absent'
-  let wsCollapsed = false;   // v5.3 목록에서 열린 교육 접기
   let accScrollTo = false;
   let wsMoreOpen = false;    // (v8) [더보기] 탭 줄 펼침
   let stageCfg = null; // v5: 교육관리 단계별 화면(신청받기·교육 당일·마무리) 설정
@@ -91,7 +90,7 @@
     stageCfg = window.AI360V5.STAGES[menuId];
     const s = Store.getSession();
     const allTabs = stageCfg.tabs.concat(stageCfg.more || []);
-    if (lastStageMenu !== menuId) { wsCollapsed = false; wsMoreOpen = false; }
+    if (lastStageMenu !== menuId) { wsMoreOpen = false; }
     if (s.wsTab) { // 예전 메뉴(만족도·교재 등)에서 넘어온 경우 해당 화면을 바로 연다
       if (allTabs.some((t) => t[0] === s.wsTab)) { activeWorkspaceTab = s.wsTab; wsMoreOpen = !stageCfg.tabs.some((t) => t[0] === s.wsTab); }
       s.wsTab = null;
@@ -471,41 +470,43 @@
         </div>
       </div>
 
-      <!-- v5.3: 교육 목록(세로) — 하나를 누르면 바로 아래에 상세 내용이 열림 -->
-      <div class="card course-accordion">
-        <div class="course-pick-head">
-          <span class="pane-title">교육 목록 (${filteredCourses.length}건)</span>
-          <div class="status-filter-pills">
-            <button class="filter-pill ${adminCourseFilter === 'ALL' ? 'active' : ''}" data-crs-filter="ALL">전체 (${pool.length})</button>
-            ${pillLabels.map((lb) => {
-              const cnt = pool.filter((c) => L(c.status) === lb).length;
-              return `<button class="filter-pill ${adminCourseFilter === lb ? 'active' : ''}" data-crs-filter="${esc(lb)}">${esc(lb)} (${cnt})</button>`;
-            }).join('')}
+      <!-- 왼쪽 교육 목록 — 하나를 누르면 오른쪽에 상세 내용이 열림 (좁은 화면은 아래로) -->
+      <div class="cs-split">
+        <div class="card cs-list">
+          <div class="cs-list-head">
+            <span class="pane-title">교육 목록 (${filteredCourses.length}건)</span>
+            <div class="status-filter-pills">
+              <button class="filter-pill ${adminCourseFilter === 'ALL' ? 'active' : ''}" data-crs-filter="ALL">전체 (${pool.length})</button>
+              ${pillLabels.map((lb) => {
+                const cnt = pool.filter((c) => L(c.status) === lb).length;
+                return `<button class="filter-pill ${adminCourseFilter === lb ? 'active' : ''}" data-crs-filter="${esc(lb)}">${esc(lb)} (${cnt})</button>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="cs-items">
+          ${filteredCourses.map((c) => {
+            const todo = Store.getCourseNextTodo(c);
+            const on = c.id === selectedId;
+            return `
+              <button type="button" class="cs-item ${on ? 'on' : ''}" data-select-course="${esc(c.id)}" ${on ? 'aria-current="true"' : ''}>
+                <strong>${esc(c.title)}</strong>
+                <span class="cs-meta">📅 ${esc(c.date)} ${esc(c.startTime)}~${esc(c.endTime)}</span>
+                <span class="cs-meta">📍 ${esc(c.place)} · 👤 ${esc(c.instructorName)}</span>
+                <span class="cs-tags"><span class="status-chip">${esc(L(c.status))}</span>${todo.text !== L(c.status) ? `<span class="todo-badge tone-${todo.tone}">${esc(todo.text)}</span>` : ''}</span>
+              </button>`;
+          }).join('') || `<div class="empty-hint">이 단계에 해당하는 교육이 없습니다.${stageCfg && stageCfg.menuId === 'edu-demand' ? ' 「① 교육 만들기」에서 새 교육을 만드세요.' : ''}</div>`}
           </div>
         </div>
-        ${filteredCourses.map((c) => {
-          const todo = Store.getCourseNextTodo(c);
-          const open = c.id === selectedId && !wsCollapsed && summary;
-          return `
-            <div class="acc-item ${open ? 'open' : ''}">
-              <div class="acc-row" data-select-course="${esc(c.id)}">
-                <span class="acc-caret">${open ? '▾' : '▸'}</span>
-                <span class="acc-title">${esc(c.title)}</span>
-                <span class="acc-meta">📅 ${esc(c.date)} ${esc(c.startTime)}~${esc(c.endTime)}</span>
-                <span class="acc-meta">📍 ${esc(c.place)}</span>
-                <span class="acc-meta">👤 ${esc(c.instructorName)}</span>
-                <span class="status-chip">${esc(L(c.status))}</span>
-                <span class="todo-badge tone-${todo.tone}">${esc(todo.text)}</span>
-              </div>
-              ${open ? `<div class="acc-body">${renderCourseWorkspaceHTML(summary, null, true)}</div>` : ''}
-            </div>`;
-        }).join('') || `<div class="empty-hint">이 단계에 해당하는 교육이 없습니다.${stageCfg && stageCfg.menuId === 'edu-demand' ? ' 「① 교육 만들기」에서 새 교육을 만드세요.' : ''}</div>`}
+        <div class="cs-detail">
+          ${summary && filteredCourses.length ? `<div class="card cs-detail-card"><h2 class="cs-title">${esc(summary.course.title)}</h2>${renderCourseWorkspaceHTML(summary, null, true)}</div>` : ''}
+        </div>
       </div>
     `;
 
     if (accScrollTo) {
-      const row = container.querySelector('.acc-item.open');
-      if (row) { row.scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); }
+      const box = container.querySelector('.cs-detail');
+      // 상세가 화면 위로 지나가 있거나(긴 보고서를 보던 중) 아래에 놓이는 좁은 화면이면 상세의 처음으로 이동
+      if (box && (box.getBoundingClientRect().top < 70 || window.innerWidth <= 1180)) { box.scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); }
       accScrollTo = false;
     }
     container.querySelector('#btn-export-courses-excel')?.addEventListener('click', exportAdminCoursesToExcel);
@@ -521,13 +522,13 @@
     container.querySelectorAll('[data-select-course]').forEach((el) => {
       el.addEventListener('click', () => {
         const id = el.dataset.selectCourse;
-        if (id === Store.getSession().selectedCourseId) { wsCollapsed = !wsCollapsed; rerenderCourses(container); return; }
-        wsCollapsed = false; accScrollTo = true;
+        if (id === selectedId && window.innerWidth > 1180) return;
+        accScrollTo = true;
         Store.setActiveMenu(courseMenuId(), { selectedCourseId: id });
       });
     });
 
-    if (summary && !wsCollapsed && filteredCourses.some((c) => c.id === selectedId)) {
+    if (summary && filteredCourses.some((c) => c.id === selectedId)) {
       bindWorkspaceEvents(container, summary);
     }
   }
@@ -910,7 +911,6 @@
           <button class="btn btn-outline btn-sm" data-sim-qr="satisfaction">📱 만족도 QR 응답 시뮬레이션</button>
         </div>
 
-        ${summary.satList.length > 0 ? window.AI360AIViews.satisfactionPanelHTML(summary) : ''}
 
         ${summary.satList.length === 0 ? `<div class="empty-hint">아직 수집된 만족도 응답이 없습니다. 우측 상단 [만족도 QR 응답 시뮬레이션]으로 테스트해 보세요.</div>` : `
           <div class="sat-bars-box mb-16">
@@ -957,7 +957,7 @@
         </div>
       </div>
       ${summary.satList.length
-        ? window.AI360AIViews.satisfactionPanelHTML(summary)
+        ? ''
         : '<div class="info-Banner warn mb-12">아직 만족도 응답이 없습니다. 교육 당일 QR로 응답을 받은 뒤 확정하거나, 응답 없이 확정할 수도 있습니다.</div>'}
 
       <div class="doc-editor-preview-grid">
@@ -1250,7 +1250,6 @@
     });
 
     // 생성형 AI 연동 (만족도 의견 요약 · 결과보고서 초안)
-    window.AI360AIViews.bindSatisfactionPanel(container, summary);
     container.querySelector('#btn-ai-report-draft')?.addEventListener('click', () => {
       window.AI360AIViews.draftReport(container, summary);
     });
@@ -1685,6 +1684,9 @@
     if (!c) return;
     const done = db.completions.filter((x) => x.courseId === c.id).length;
     const targets = ['전직원', '간부(과장급 이상)', '리더(팀장·서기관급)', '실무자(사무관·주무관)', '특정 기관·실국·부서 지정'];
+    const V = window.AI360AIViews;
+    const ex = V.courseExtras(c.id);
+    const canSend = ['등록', '안내', '신청 중', '신청 마감'].includes(c.status);
     const html = `
       <div class="modal-header">
         <div>
@@ -1712,9 +1714,21 @@
         <div><label class="form-label">강사</label><input name="instructorName" class="form-input" value="${esc(c.instructorName)}"></div>
         <div><label class="form-label">강사 소속</label><input name="instructorOrg" class="form-input" value="${esc(c.instructorOrg)}"></div>
         <div class="col-span-2"><label class="form-label">교육 목적</label><textarea name="purpose" rows="2" class="form-textarea">${esc(c.purpose || '')}</textarea></div>
-        <div class="col-span-2 btn-row" style="justify-content:flex-end">
-          <button type="button" class="btn btn-outline" data-close-modal="1">취소</button>
-          <button type="submit" class="btn btn-primary">💾 수정 저장</button>
+        <div class="col-span-2 ce-checks">
+          <label><input type="checkbox" name="confirmed" ${ex.confirmed ? 'checked' : ''}> <span>강사 <strong>섭외 확정</strong> (수락 받음)</span></label>
+          <label><input type="checkbox" name="materials" ${ex.materials ? 'checked' : ''} ${ex.materialsLocked ? 'disabled' : ''}> <span>강사 <strong>교재</strong>를 받아 공개합니다 <small class="text-muted">${ex.materialsLocked ? '(이미 받은 교재가 있어 끌 수 없습니다)' : '(체크하면 교재 요청이 자동 생성)'}</small></span></label>
+        </div>
+        <div class="col-span-2" id="ce-plan" ${ex.planText ? '' : 'hidden'}><label class="form-label" for="ce-plan-text">교육계획서 초안 <small class="text-muted">고칠 수 있습니다</small></label><div id="ce-plan-busy"></div><textarea id="ce-plan-text" rows="10" class="form-textarea">${esc(ex.planText)}</textarea></div>
+        <div class="col-span-2 ce-foot">
+          <div class="btn-row">
+            <button type="button" class="btn btn-ai" id="ce-draft">교육계획서 초안</button>
+            <button type="button" class="btn btn-outline" id="ce-send" ${canSend ? '' : 'disabled title="신청을 받는 중인 교육만 안내를 보낼 수 있습니다"'}>${c.noticeSent ? '안내 재발송' : '안내발송'}</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-outline" data-close-modal="1">취소</button>
+            <button type="submit" class="btn btn-primary">💾 수정 저장</button>
+          </div>
+          <small class="text-muted">[교육계획서 초안]과 [안내발송]을 누르면 위에서 고친 내용이 먼저 저장됩니다.</small>
         </div>
       </form>`;
     const modalEl = window.AI360App.openModal(html, 'modal-lg');
@@ -1727,8 +1741,11 @@
     };
     form.elements.startTime.addEventListener('change', updHours);
     form.elements.endTime.addEventListener('change', updHours);
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
+    const planBox = form.querySelector('#ce-plan-text');
+    let planSaved = planBox.value;
+    // 화면의 내용을 저장. 실패하면 null
+    const save = () => {
+      if (!form.reportValidity()) return null;
       const fd = new FormData(form);
       const res = Store.updateCourse(c.id, {
         title: fd.get('title'), required: form.elements.required.checked, reqGroups: fd.getAll('reqg'), topic: fd.get('topic'),
@@ -1737,14 +1754,48 @@
         applyStart: fd.get('applyStart'), applyEnd: fd.get('applyEnd'),
         instructorName: fd.get('instructorName'), instructorOrg: fd.get('instructorOrg'), purpose: fd.get('purpose')
       });
-      if (!res.ok) { showToast(res.message, 'warning'); return; }
+      if (!res.ok) { showToast(res.message, 'warning'); return null; }
+      const extra = V.saveCourseExtras(c.id, { confirmed: form.elements.confirmed.checked, materials: form.elements.materials.checked });
+      if (planBox.value !== planSaved) { V.setCoursePlanText(c.id, planBox.value); planSaved = planBox.value; extra.push('교육계획서 초안'); }
+      res.extra = extra;
+      return res;
+    };
+    const refresh = () => Store.setActiveMenu(Store.getSession().activeMenu, { selectedCourseId: c.id });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const res = save();
+      if (!res) return;
       window.AI360App.closeModal();
-      let msg = res.message;
+      const any = res.changed.length || res.extra.length;
+      let msg = any ? `「${c.title}」 교육 정보를 수정했습니다.` : res.message;
       if (res.fixedComp) msg += ` 수료자 ${res.fixedComp}명 인정시간도 정정했습니다.`;
       if (res.noticeSent && res.changed.some((k) => ['date', 'startTime', 'endTime', 'place', 'title'].includes(k))) msg += ' 바뀐 내용은 안내 재발송으로 알려 주세요.';
-      showToast(msg, res.changed.length ? 'success' : 'info');
-      const ss = Store.getSession();
-      Store.setActiveMenu(ss.activeMenu, { selectedCourseId: c.id });
+      showToast(msg, any ? 'success' : 'info');
+      refresh();
+    });
+    form.querySelector('#ce-draft').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (planBox.value.trim() && !window.confirm('지금 있는 계획서를 새 초안으로 바꿀까요?')) return;
+      if (!save()) return;
+      btn.disabled = true; btn.textContent = '작성 중…';
+      form.querySelector('#ce-plan').hidden = false; planBox.hidden = true;
+      const busy = form.querySelector('#ce-plan-busy'); busy.innerHTML = window.AI360AI.loadingHTML('교육계획서 초안');
+      busy.scrollIntoView({ block: 'nearest' });
+      try {
+        const r = await V.draftPlanForCourse(c.id);
+        planBox.value = r.text; planSaved = r.text;
+        showToast(`「${c.title}」 교육계획서 초안을 작성해 저장했습니다.`, 'success');
+        refresh();
+      } catch (err) { showToast('계획서 초안 작성에 실패했습니다. 다시 눌러 주세요.', 'warning'); }
+      busy.innerHTML = ''; planBox.hidden = false; btn.disabled = false; btn.textContent = '교육계획서 초안';
+    });
+    form.querySelector('#ce-send').addEventListener('click', () => {
+      if (!save()) return;
+      const r = Store.sendCourseNotice(c.id);
+      if (!r.ok) { showToast(r.message, 'error'); return; }
+      window.AI360App.closeModal();
+      showToast(`「${c.title}」 대상자 ${r.eligibleCount.toLocaleString()}명에게 안내를 발송했습니다.`, 'success');
+      refresh();
     });
   }
 

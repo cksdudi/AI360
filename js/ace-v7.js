@@ -92,7 +92,7 @@
     if (cur === 3) return { lv: 'amber', t: `교육 진행 · 출석 ${k.att}/${k.enr}명`, d: '출석 QR을 띄우고 미출석자에게 알림', btn: '출석 QR 열기', menu: step.id };
     if (cur === 4) {
       const r = pct(k.sat, k.att);
-      return { lv: r < 50 ? 'red' : 'amber', t: `만족도 응답 ${r}%`, d: `미응답 ${Math.max(0, k.att - k.sat)}명 독려 → AI 요약 → 결과보고`, btn: 'AI 요약 · 독려', menu: step.id };
+      return { lv: r < 50 ? 'red' : 'amber', t: `만족도 응답 ${r}%`, d: `미응답 ${Math.max(0, k.att - k.sat)}명 독려 → 결과보고`, btn: '독려', menu: step.id };
     }
     if (cur === 6) return { lv: 'amber', t: `e사람 미반영 ${k.comps - k.tr}건`, d: '버튼 하나로 일괄 반영 + 수료자 자동 안내', btn: '일괄 반영', menu: step.id };
     return { lv: 'green', t: '1~8단계 완료', d: '연말 역량진단에 교육 효과 반영', btn: '현황보고 보기', menu: 'perf-annual' };
@@ -356,7 +356,7 @@
     if (low && high) out.push(['조직', `수료율 최저 「${low.u.path}」 ${low.rate}% ↔ 최고 「${high.u.path}」 ${high.rate}%`, `「${low.u.label}」 대상 맞춤 일정 재안내 · 부서 담당자 독려 요청`]);
     if (gLow) out.push(['직급', `${gLow.g.label} 수료율 ${gLow.rate}%로 직급 중 가장 낮음`, `${gLow.g.short} 대상 짧은 집중과정(2시간) · 업무시간 외 회차 편성 검토`]);
     if (tBest) out.push(['주제', `만족도 최고 주제 「${tBest.tp}」 ${tBest.sat}점`, '내년 회차 확대 · 심화과정 연계']);
-    if (cLow) out.push(['과정', `만족도 최저 「${cLow.c.title}」 ${cLow.sat}점 (응답 ${cLow.n}건)`, '실습 비중 · 교재 사전 공개 등 AI 요약 개선 요청 반영']);
+    if (cLow) out.push(['과정', `만족도 최저 「${cLow.c.title}」 ${cLow.sat}점 (응답 ${cLow.n}건)`, '실습 비중 · 교재 사전 공개 등 자유의견의 개선 요청 반영']);
     if (a.miss.length) out.push(['이수', `완료 과정 신청자 중 미수료 ${a.miss.length.toLocaleString()}건`, '다음 회차 우선 안내 · 상시학습 대체 이수 안내']);
     return out;
   }

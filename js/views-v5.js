@@ -46,7 +46,7 @@
     },
     'edu-report': {
       menuId: 'edu-report', eyebrow: '④ 마무리', title: '마무리',
-      desc: '만족도 AI 요약이 담긴 결과보고서를 확정하면 수료 · e사람 반영 · 수료자 안내가 한 번에 끝납니다',
+      desc: '교육 실적과 만족도가 담긴 결과보고서를 확정하면 수료 · e사람 반영 · 수료자 안내가 한 번에 끝납니다',
       tabs: [['report', '결과보고 · 확정']],
       more: [['satisfaction', '만족도 결과'], ['esaram', '상시학습 반영'], ['plan', '교육계획서(참고)'], ['materials', '교재']],
       focus: ['만족도 조사', '결과보고 완료']
