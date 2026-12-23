@@ -529,6 +529,8 @@
   function refreshSampleNames() {
     const db = Store.getDB();
     if (!db || (db.meta && db.meta.nameSet === 'history')) return;
+    const first = (window.AI360_RAW_EMPLOYEES || [])[0];
+    if (!first || nameSig(first[5]) === SIG_EMP.slice(0, 2)) return; // 브라우저가 예전 명단 파일을 쓰는 동안에는 다음 접속 때 처리
     const empMap = {}; const insMap = {};
     const raw = {};
     (window.AI360_RAW_EMPLOYEES || []).forEach((r) => { raw[`EMP-${String(r[0]).padStart(4, '0')}`] = r; });

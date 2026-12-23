@@ -23,3 +23,4 @@
 - 2026-12-23: 플랫폼 소개 배너 4개는 배너 전체가 이동 버튼(▼86%만 단계별 업무시간 펼침·접힘). 브라우저 뒤로/앞으로 지원(app.js initNav + Store.getNavSnapshot/restoreNavSnapshot: 화면·권한·스크롤 복원, 전 화면 공통). AI 모델 연결 설정 오른쪽 안내는 프리셋별(views-ai.js AI_GUIDES)이며 프리셋을 바꾸면 API 키 칸을 비움(다른 회사 키 전송 방지). EXAONE 3.5는 비상업·연구용 라이선스라 안내에 확인 문구 표시.
 - 2026-12-23: 필수교육 그룹 A·B·C → 교육대상 구분 T 전체·E 간부·L AI리더·O 기타로 교체(db.groupConfig v:2 {need, exeRanks, members:{직원id:{T,E,L,O}}}, 이전 A·B·C 설정은 자동 변환). 한 사람이 여러 구분에 해당 가능, 교육생 명단에 체크 칸 4개. 교육 만들기·수정의 「교육 구분(선택/필수)」은 「필수교육 여부」 체크 하나로 변경. 지표 버전 1.2.
 - 2026-12-23: 가상 교육생 1,000명·강사 20명 이름을 고려·조선 역사 인물 이름으로 교체(employees-data.js, seed.js, ext-store.js POOL_SEED, 엑셀 2종, 예시 문구). 예전 이름이 저장된 브라우저는 ext-store.js refreshSampleNames()가 한 번 자동 교체(db.meta.nameSet='history', 확인값 비교라 직접 올린 이름은 유지). 새 예시 이름을 추가할 때도 역사 인물 이름을 사용할 것.
+- 2026-12-23: index.html의 js·css 주소에 ?v=날짜 표시 추가(브라우저가 예전 파일을 쓰는 것 방지). js·css를 고쳐 배포할 때 이 값도 함께 올릴 것.

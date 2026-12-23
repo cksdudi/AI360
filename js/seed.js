@@ -917,7 +917,6 @@
     return {
       meta: {
         version: 'v3.0-demo',
-        nameSet: 'history', // 가상 이름 = 고려·조선 역사 인물 (ext-store.js refreshSampleNames 참고)
         seededAt: '2026-11-01 09:00',
         seedNumber: 20261101
       },
