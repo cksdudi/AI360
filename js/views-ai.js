@@ -175,6 +175,77 @@
     return ins ? `${ins.name} ${ins.title} (${ins.org})` : (f.insFree || '');
   }
 
+  /* 오른쪽 전체 강의 목록 — 방금 등록한 교육이 실제로 저장됐는지 바로 확인 */
+  function createdBoxHTML() {
+    const jc = state.justCreated;
+    const d = db();
+    const c = jc ? d.courses.find((x) => x.id === jc.id) : null;
+    if (!c) return '';
+    const qr = (d.qr_codes || []).filter((x) => x.courseId === c.id).length;
+    const rep = (d.course_reports || []).some((x) => x.courseId === c.id);
+    const line = (ok, t) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '–'} ${t}</li>`;
+    return `
+      <div class="crl-done" role="status">
+        <div class="flex-between"><strong>✅ 교육이 만들어졌습니다</strong><button type="button" class="crl-x" id="crl-close" aria-label="확인 상자 닫기">✕</button></div>
+        <p>「${esc(c.title)}」 <small>${esc(c.id)} · ${esc(c.date)}</small></p>
+        <ul>
+          ${line(true, '강의 목록에 등록')}
+          ${line(qr >= 3, `신청 · 출석 · 만족도 QR ${qr}종`)}
+          ${line(rep && !!c.messengerText, '안내문 · 결과보고서 틀')}
+          ${line(c.noticeSent, c.noticeSent ? `안내 발송${jc.sent ? ` (${jc.sent.toLocaleString()}명)` : ''}` : '안내는 아직 보내지 않음')}
+        </ul>
+        <button type="button" class="btn btn-sm btn-primary btn-block" data-crl-go="${esc(c.id)}">② 신청받기로 이동 →</button>
+      </div>`;
+  }
+
+  function courseSideHTML() {
+    const jc = state.justCreated;
+    const isNew = (c) => !!jc && jc.id === c.id;
+    const list = db().courses.slice().sort((a, b) => (isNew(b) - isNew(a)) || b.date.localeCompare(a.date));
+    return `
+      <aside class="card crl" id="crl" aria-label="전체 강의 목록">
+        <div class="flex-between mb-6"><h3>📚 전체 강의 <span class="crl-n">${list.length}</span></h3><button type="button" class="btn btn-xs btn-outline" id="crl-all">목록 화면 →</button></div>
+        ${createdBoxHTML()}
+        <input type="search" id="crl-q" class="form-input" placeholder="교육명 · 강사 · 주제 검색" aria-label="강의 검색" value="${esc(state.crlQ || '')}">
+        <ul class="crl-list" id="crl-list">
+          ${list.map((c) => {
+            const n = Store.getCourseSummary(c.id).enrollList.length;
+            return `<li class="crl-item ${isNew(c) ? 'new' : ''}" data-key="${esc(`${c.title} ${c.instructorName} ${c.topic} ${c.date}`.toLowerCase())}">
+              <button type="button" class="crl-main" data-crl-go="${esc(c.id)}" title="이 교육의 진행 화면으로 이동">
+                <span class="crl-top"><span>${esc(c.date)}</span><span class="crl-st">${esc(Store.statusLabel(c.status))}</span>${c.required ? '<span class="req-badge">필수</span>' : ''}${isNew(c) ? '<span class="crl-new">방금 등록</span>' : ''}</span>
+                <strong>${esc(c.title)}</strong>
+                <small>${esc(c.instructorName)} · 신청 ${n}/${c.capacity}명</small>
+              </button>
+              <button type="button" class="btn btn-xs btn-outline" data-crl-edit="${esc(c.id)}" aria-label="${esc(c.title)} 정보 수정">수정</button>
+            </li>`;
+          }).join('')}
+        </ul>
+        <p class="empty-hint hidden" id="crl-none">검색 결과가 없습니다.</p>
+      </aside>`;
+  }
+
+  function bindCourseSide(container) {
+    const q = (s) => container.querySelector(s);
+    container.querySelectorAll('[data-crl-go]').forEach((b) => b.addEventListener('click', () => {
+      const c = db().courses.find((x) => x.id === b.dataset.crlGo);
+      if (!c) return;
+      readCreateForm(container);
+      Store.setActiveMenu(window.AI360V5.stageMenuForCourse(c), { selectedCourseId: c.id });
+      window.scrollTo({ top: 0 });
+    }));
+    container.querySelectorAll('[data-crl-edit]').forEach((b) => b.addEventListener('click', () => { readCreateForm(container); window.AI360AdminViews.openCourseEditModal(b.dataset.crlEdit); }));
+    q('#crl-all')?.addEventListener('click', () => { readCreateForm(container); Store.setActiveMenu('list-courses'); window.scrollTo({ top: 0 }); });
+    q('#crl-close')?.addEventListener('click', () => { state.justCreated = null; readCreateForm(container); renderInstructors(container); });
+    const box = q('#crl-q');
+    const filter = () => {
+      state.crlQ = box.value; const k = box.value.trim().toLowerCase(); let n = 0;
+      container.querySelectorAll('.crl-item').forEach((li) => { const on = !k || li.dataset.key.includes(k); li.classList.toggle('hidden', !on); if (on) n++; });
+      q('#crl-none').classList.toggle('hidden', n > 0);
+    };
+    box?.addEventListener('input', filter);
+    if (state.crlQ) filter();
+  }
+
   function renderPlanPage(container) {
     const s = Store.getSession();
     if (s.createRct) { loadFromRecruitment(s.createRct); s.createRct = null; }
@@ -198,7 +269,8 @@
         <div class="head-actions">${aiModeChip()}</div>
       </div>
 
-      <div class="card mb-16">
+      <div class="crl-wrap mb-16">
+      <div class="card">
         <div class="cr-edit-bar">
           <span>✏️ <strong>이미 등록한 교육</strong>을 고치려면</span>
           <select id="cr-edit-pick" class="form-select">${db().courses.slice().sort((a, b) => b.date.localeCompare(a.date)).map((c) => `<option value="${esc(c.id)}">${esc(c.date)} · ${esc(c.title)}${c.required ? ' (필수)' : ''}</option>`).join('')}</select>
@@ -241,9 +313,9 @@
               </div>
               <label class="toggle-inline mt-8"><input type="checkbox" id="cr-mat" ${f.hasMaterials ? 'checked' : ''}> <span>강사 <strong>교재</strong>를 받아 공개합니다 (체크하면 교재 요청이 자동 생성)</span></label>
             </details>
-            <button class="btn btn-primary btn-lg btn-block mt-12" id="cr-register" ${ready ? '' : 'disabled'}>📌 교육 등록 + 안내 발송 → ② 신청받기</button>
+            <button class="btn btn-primary btn-lg btn-block mt-12" id="cr-register" ${ready ? '' : 'disabled'}>📌 교육 등록 + 안내 발송</button>
             <button class="btn btn-outline btn-block mt-6" id="cr-register-only" ${ready ? '' : 'disabled'}>등록만 하고 안내는 나중에</button>
-            <p class="text-muted mt-6">${ready ? '등록하면 QR 3종 · 안내문 · 결과보고서 틀이 함께 만들어집니다.' : '교육명 · 일자 · 강사를 입력하면 등록할 수 있습니다.'}</p>
+            <p class="text-muted mt-6">${ready ? '등록하면 QR 3종 · 안내문 · 결과보고서 틀이 함께 만들어지고, 「전체 강의」 목록 맨 위에 표시됩니다.' : '교육명 · 일자 · 강사를 입력하면 등록할 수 있습니다.'}</p>
           </div>
           <div class="plan-out">
             <div class="flex-between mb-6">
@@ -260,6 +332,8 @@
           </div>
         </div>
       </div>
+      ${courseSideHTML()}
+      </div>
 
       <details class="card ins-more" id="ins-more" ${state.insMoreOpen ? 'open' : ''}>
         <summary>🎤 강사 더보기 — 강사풀 · AI 강사 추천 · 섭외 진행현황 <small class="text-muted">(필요할 때만 여세요)</small></summary>
@@ -271,6 +345,7 @@
     `;
     bindCommon(container);
     bindCreate(container);
+    bindCourseSide(container);
     container.querySelector('#ins-more')?.addEventListener('toggle', (e) => { state.insMoreOpen = e.currentTarget.open; });
     container.querySelectorAll('[data-ins-tab]').forEach((b) => b.addEventListener('click', () => { state.insTab = b.dataset.insTab; state.insMoreOpen = true; renderInstructors(container); }));
     if (state.insTab === 'pipeline') bindPipeline(container);
@@ -970,19 +1045,22 @@
     if (state.createBusy) return;
     if (state.createText && !force) return;
     state.createBusy = true;
+    const job = state.createJob = (state.createJob || 0) + 1;
     const mount = container.querySelector('#plan-mount');
     const edit = container.querySelector('#plan-edit');
     if (mount) { mount.innerHTML = AI.loadingHTML('교육계획서 초안'); edit?.classList.add('hidden'); }
     const ins = f.insId ? Ext.getInstructorById(f.insId) : null;
     try {
       const r = await AI.run('course_plan', planContext(f, ins));
+      if (job !== state.createJob) return; // 그사이 교육을 등록했으면 이전 초안은 버림
       state.createAI = r; state.createText = r.text;
     } catch (e) {
+      if (job !== state.createJob) return;
       state.createText = ''; state.createFailed = true;
       showToast('계획서 초안 작성에 실패했습니다. [다시 작성]을 눌러 주세요.', 'warning');
     }
     state.createBusy = false;
-    if (Store.getSession().activeMenu === 'admin-work') renderInstructors(container);
+    if (container.isConnected && container.querySelector('#cr-title')) { readCreateForm(container); renderInstructors(container); }
   }
 
   function registerCreated(container, sendNotice) {
@@ -1014,18 +1092,30 @@
       d.materials.push({ id: `MAT-${course.id}-1`, courseId: course.id, title: `${course.title} 강의교안`, fileName: '', size: 0, source: `${course.instructorName} 강사`, status: '요청', requestedAt: Store.nowStr(), receivedAt: null, publishedAt: null, dataURL: null });
     }
     Store.saveDB(false);
+    let sent = 0;
     let msg = `「${course.title}」 교육이 만들어졌습니다 (${course.id}) — QR 3종 · 안내문 · 결과보고 틀 자동 생성.`;
-    if (sendNotice) { const r = Store.sendCourseNotice(course.id); if (r.ok) msg += ` 대상자 ${r.eligibleCount}명에게 안내를 발송했습니다.`; }
+    if (sendNotice) { const r = Store.sendCourseNotice(course.id); if (r.ok) sent = r.eligibleCount; if (r.ok) msg += ` 대상자 ${r.eligibleCount}명에게 안내를 발송했습니다.`; }
     state.create = createDefaults(); state.createText = ''; state.createAI = null; state.createBusy = false; state.createEdited = false; state.createFailed = false;
+    state.createJob = (state.createJob || 0) + 1;
+    state.justCreated = { id: course.id, sent }; state.crlQ = '';
     showToast(msg, 'success');
-    Store.setActiveMenu('edu-demand', { selectedCourseId: course.id });
-    window.scrollTo({ top: 0 });
+    // 이 화면에 남아 오른쪽 목록에서 바로 확인 — 다음 단계는 [② 신청받기로 이동]
+    Store.setActiveMenu('edu-plan', { selectedCourseId: course.id });
+    document.querySelector('#crl')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  // 입력 칸에서 바로 버튼을 누르면 화면을 다시 그리느라 첫 클릭이 사라지던 문제 방지 — 누르고 있는 동안에는 기다렸다가 그림
+  let pointerDown = false;
+  document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+  ['pointerup', 'pointercancel'].forEach((ev) => document.addEventListener(ev, () => { setTimeout(() => { pointerDown = false; }, 0); }, true));
+  async function afterPointer() {
+    for (let i = 0; pointerDown && i < 100; i++) await new Promise((r) => setTimeout(r, 20));
   }
 
   function bindCreate(container) {
     const q = (s) => container.querySelector(s);
     const rerender = () => renderInstructors(container);
-    q('#cr-edit-open')?.addEventListener('click', () => { const id = q('#cr-edit-pick')?.value; if (id) window.AI360AdminViews.openCourseEditModal(id); });
+    q('#cr-edit-open')?.addEventListener('click', () => { const id = q('#cr-edit-pick')?.value; readCreateForm(container); if (id) window.AI360AdminViews.openCourseEditModal(id); });
     // 값이 바뀌는 순간(포커스를 옮길 때) 저장 + 필요하면 계획서 자동 작성
     const pk = container.querySelector('.gx-pick'); if (pk) window.AI360Req.bindExclusive(pk);
     container.querySelector('#cr-target')?.addEventListener('change', () => { if (state.create.required) { readCreateForm(container); rerender(); } });
@@ -1038,6 +1128,8 @@
         const detail = id === '#cr-ins' || id === '#cr-title' || id === '#cr-date';
         state.createFailed = false;
         if ((detail || id === '#cr-topic') && !state.createEdited) state.createText = '';
+        await afterPointer();
+        if (!container.isConnected || !q('#cr-title')) return; // 그사이 다른 화면으로 이동함
         rerender();
         if (detail || id === '#cr-topic') await autoDraftPlan(container, false);
       });

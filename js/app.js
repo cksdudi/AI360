@@ -1656,7 +1656,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
   /* 브라우저 「뒤로 · 앞으로」 — 화면을 옮길 때마다 이동 기록을 남기고, 되돌아오면 그때의 화면 · 권한 · 스크롤 위치를 복원 */
   const NAV_TAB = { 'admin-analysis': 'analysisTab', 'admin-annual': 'annualTab', 'admin-settings': 'settingsTab', 'admin-home': 'wsTab' };
   let navKey = ''; let navTimer = null; let navY = 0; let navRestoring = false;
-  const navKeyOf = (s) => [s.role, s.viewMode, s.activeMenu, s[NAV_TAB[s.activeMenu]] || ''].join('|');
+  const navKeyOf = (s) => [s.role, s.viewMode, s.activeMenu, s[NAV_TAB[s.activeMenu]] || '', s.activeMenu === 'admin-work' ? (s.workStep || '') : ''].join('|');
   function trackNav() {
     if (navTimer) return;
     const y = navY; // 옮기기 직전의 스크롤 위치
