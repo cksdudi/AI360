@@ -576,6 +576,7 @@
   const originalReset = Store.resetDatabase;
   Store.resetDatabase = function () {
     originalReset();
+    refreshSampleNames();
     ensureExtensions();
     Store.saveDB(true);
   };
