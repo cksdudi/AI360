@@ -145,7 +145,7 @@
 .data-table thead th.text-center { text-align: center; }
 
 /* 교육 만들기 — 오른쪽 전체 강의 목록 */
-.crl-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+.crl-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
 .crl-wrap > .card { margin-bottom: 0; min-width: 0; }
 .crl { position: sticky; top: 76px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; padding: 16px; }
 .crl h3 { margin: 0; font-size: 15.5px; }
@@ -171,13 +171,7 @@
 .crl-x { background: none; border: 0; cursor: pointer; padding: 4px 6px; color: var(--text-sub); }
 .plan-form label.toggle-inline { flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; }
 .plan-form label.toggle-inline input { flex: none; width: 16px; height: 16px; margin: 0; }
-@media (min-width: 1181px) and (max-width: 1500px) { .crl-wrap { grid-template-columns: minmax(0, 1fr) 290px; } .crl-wrap .plan-layout { grid-template-columns: minmax(260px, 1fr) minmax(0, 1.2fr); } }
 @media (max-width: 1180px) { .crl-wrap { grid-template-columns: minmax(0, 1fr); } .crl { position: static; max-height: none; } .crl-list { max-height: 420px; } }
-.cr-fields { display: contents; }
-.cr-fields:disabled .form-input, .cr-fields:disabled .form-select { background: #f1f5f9; color: var(--text-sub); }
-.cr-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-.cr-actions .btn { padding: 12px 4px; font-size: 14px; justify-content: center; white-space: normal; word-break: keep-all; line-height: 1.3; }
-.cr-done-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px; background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; font-size: 13px; color: #166534; }
 #crl-none.hidden { display: none; }
 .cr-defaults { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.55; margin-top: 4px; }
 .cr-defaults small { color: var(--text-sub); }
@@ -208,3 +202,8 @@
 .cs-detail .ws-tab-body { box-shadow: none; border: 1px solid #e2e8f0; }
 @media (min-width: 1181px) and (max-width: 1500px) { .cs-split { grid-template-columns: 280px minmax(0, 1fr); } .cs-detail .doc-editor-preview-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 1180px) { .cs-split { grid-template-columns: minmax(0, 1fr); } .cs-list { position: static; max-height: none; } .cs-items { max-height: 340px; } }
+.crl-hint { margin: 6px 0 10px; font-size: 12.5px; color: var(--text-sub); }
+#cr-register:not(:disabled) + .crl-hint { display: none; }
+#cr-register { margin: 6px 0 10px; }
+#cr-register:disabled { margin-bottom: 0; }
+.crl-next { display: flex; flex-wrap: wrap; gap: 8px; }

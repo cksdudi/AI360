@@ -1718,7 +1718,7 @@
           <label><input type="checkbox" name="confirmed" ${ex.confirmed ? 'checked' : ''}> <span>강사 <strong>섭외 확정</strong> (수락 받음)</span></label>
           <label><input type="checkbox" name="materials" ${ex.materials ? 'checked' : ''} ${ex.materialsLocked ? 'disabled' : ''}> <span>강사 <strong>교재</strong>를 받아 공개합니다 <small class="text-muted">${ex.materialsLocked ? '(이미 받은 교재가 있어 끌 수 없습니다)' : '(체크하면 교재 요청이 자동 생성)'}</small></span></label>
         </div>
-        <div class="col-span-2" id="ce-plan" ${ex.planText ? '' : 'hidden'}><label class="form-label" for="ce-plan-text">교육계획서 초안 <small class="text-muted">고칠 수 있습니다</small></label><div id="ce-plan-busy"></div><textarea id="ce-plan-text" rows="10" class="form-textarea">${esc(ex.planText)}</textarea></div>
+        <div class="col-span-2" id="ce-plan" ${ex.planText ? '' : 'hidden'}><div class="flex-between mb-6"><label class="form-label mb-0" for="ce-plan-text">교육계획서 초안 <small class="text-muted">고칠 수 있습니다</small></label><button type="button" class="btn btn-xs btn-outline" id="ce-print">🖨️ A4</button></div><div id="ce-plan-busy"></div><textarea id="ce-plan-text" rows="10" class="form-textarea">${esc(ex.planText)}</textarea></div>
         <div class="col-span-2 ce-foot">
           <div class="btn-row">
             <button type="button" class="btn btn-ai" id="ce-draft">교육계획서 초안</button>
@@ -1789,6 +1789,7 @@
       } catch (err) { showToast('계획서 초안 작성에 실패했습니다. 다시 눌러 주세요.', 'warning'); }
       busy.innerHTML = ''; planBox.hidden = false; btn.disabled = false; btn.textContent = '교육계획서 초안';
     });
+    form.querySelector('#ce-print').addEventListener('click', () => V.printPlanText(planBox.value));
     form.querySelector('#ce-send').addEventListener('click', () => {
       if (!save()) return;
       const r = Store.sendCourseNotice(c.id);
