@@ -1559,7 +1559,7 @@
 
         <div>
           <label class="form-label">초빙 강사명 *</label>
-          <input name="instructorName" required class="form-input" placeholder="예: 이지훈">
+          <input name="instructorName" required class="form-input" placeholder="예: 정약용">
         </div>
         <div>
           <label class="form-label">강사 소속 · 직위 *</label>
@@ -1637,7 +1637,7 @@
       f.elements.purpose.value = '산업·통상 현안 검토보고서 및 보도자료 초안 작성 시 생성형 AI와 구조화 프롬프트를 안전하게 활용하여 반복 행정 시간을 단축한다.';
       f.elements.topic.value = '프롬프트 엔지니어링';
       f.elements.targetType.value = '전직원';
-      f.elements.instructorName.value = '안성민';
+      f.elements.instructorName.value = '최세진';
       f.elements.instructorOrg.value = '공공지능행정혁신센터 수석교수';
       f.elements.place.value = '정부세종청사 13동 대회의실';
       f.elements.capacity.value = '80';

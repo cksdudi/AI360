@@ -125,6 +125,7 @@
     for (const w of words) {
       for (let n = Math.min(4, w.length); n >= 2; n--) {
         const cand = w.slice(0, n);
+        if (n === 2 && !/^(?:님|씨|은|는|이|가|을|를|의|도)?$/.test(w.slice(2))) continue; // 두 글자 이름은 낱말이 이름으로 끝날 때만
         if (SURNAMES.includes(cand[0]) && !NOT_NAME.includes(cand) && db().employees.some((e) => e.name === cand)) return cand;
       }
     }

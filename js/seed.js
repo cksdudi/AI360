@@ -276,7 +276,7 @@
       }
     });
 
-    // 총괄 관리자 (E): EMP-0084 정형석 사무관 (기획조정실 정보관리담당관)
+    // 총괄 관리자 (E): EMP-0084 이항복 사무관 (기획조정실 정보관리담당관)
     const defaultAdminEmp = employees.find((e) => e.id === 'EMP-0084') || employees[0];
 
     // 3. 집합교육 12개 시드 생성 (결과보고 완료 6, 진행 중 4, 등록만 된 것 2)
@@ -288,7 +288,7 @@
         purpose: '생성형 AI의 작동 원리와 환각 현상을 이해하고, 국가정보보안 지침에 부합하는 안전한 행정 활용 기준을 습득한다.',
         targetType: '전직원',
         topic: 'AI 입문',
-        instructorName: '박지훈',
+        instructorName: '정약용',
         instructorOrg: '한국지능정보사회진흥원(NIA)',
         instructorTitle: '수석연구원',
         date: '2026-03-18',
@@ -311,7 +311,7 @@
         purpose: '온AI 및 상용 초거대 AI를 활용하여 정책 보고서 초안 구조화, 요약, 다국어 번역 시간을 단축한다.',
         targetType: '실무자(사무관·주무관)',
         topic: '생성형 AI 활용',
-        instructorName: '이수진',
+        instructorName: '신숙주',
         instructorOrg: '공공AX교육연구소',
         instructorTitle: '대표강사',
         date: '2026-04-15',
@@ -334,7 +334,7 @@
         purpose: '역할·맥락·제약조건·출력양식을 체계화한 구조화 프롬프트를 설계하고 법령·해외정책 검토 정확도를 높인다.',
         targetType: '전직원',
         topic: '프롬프트 엔지니어링',
-        instructorName: '김도윤',
+        instructorName: '정인지',
         instructorOrg: 'KAIST 김재철AI대학원',
         instructorTitle: '겸임교수',
         date: '2026-05-20',
@@ -357,7 +357,7 @@
         purpose: '수출입·산업동향 엑셀 데이터를 AI 기반으로 정제·시각화하고 정책 시사점을 신속히 도출한다.',
         targetType: '실무자(사무관·주무관)',
         topic: '데이터 분석',
-        instructorName: '정하늘',
+        instructorName: '이순지',
         instructorOrg: '산업연구원(KIET)',
         instructorTitle: '데이터분석팀장',
         date: '2026-06-17',
@@ -380,7 +380,7 @@
         purpose: '부서 내 AI 활용 문화를 확산하고 AI 결과물의 정책 리스크 검증 및 조직 AX 과제를 발굴·리드한다.',
         targetType: '간부(과장급 이상)',
         topic: '관리자 AI 리더십',
-        instructorName: '최명석',
+        instructorName: '류성룡',
         instructorOrg: '서울대학교 행정대학원',
         instructorTitle: '교수',
         date: '2026-07-15',
@@ -406,7 +406,7 @@
         targetBureau: '',
         targetDept: '',
         topic: 'AI 업무 자동화',
-        instructorName: '한승우',
+        instructorName: '홍대용',
         instructorOrg: '한국표준협회(KSA)',
         instructorTitle: '수석전문위원',
         date: '2026-09-09',
@@ -429,7 +429,7 @@
         purpose: '법령 검색·민원 분류·회의록 요약을 연계 처리하는 업무형 AI 에이전트 파이프라인을 직접 구성한다.',
         targetType: '전직원',
         topic: 'AI 에이전트',
-        instructorName: '오태양',
+        instructorName: '최무선',
         instructorOrg: '지능형행정랩',
         instructorTitle: '소장',
         date: '2026-10-29',
@@ -452,7 +452,7 @@
         purpose: '자율제조·산업 파운데이션 모델 등 글로벌 제조 AX 동향을 분석하고 실·국별 산업정책 연계를 모색한다.',
         targetType: '전직원',
         topic: '산업 AI·제조 AX',
-        instructorName: '강민철',
+        instructorName: '박제가',
         instructorOrg: '한국산업기술기획평가원(KEIT)',
         instructorTitle: '산업AI PD',
         date: '2026-11-01',
@@ -475,7 +475,7 @@
         purpose: '자연어 지시만으로 취합 양식 검증기·대시보드 등 부서 맞춤형 경량 웹 도구를 직접 구현한다.',
         targetType: '실무자(사무관·주무관)',
         topic: '바이브코딩',
-        instructorName: '윤서연',
+        instructorName: '신경준',
         instructorOrg: '코드포코리아 아카데미',
         instructorTitle: '수석코치',
         date: '2026-11-18',
@@ -498,7 +498,7 @@
         purpose: 'EU AI 법·주요국 AI 통상 규범 변화를 점검하고 산업·통상 정책 수립 시 고려사항을 도출한다.',
         targetType: '리더(팀장·서기관급)',
         topic: 'AI 정책·전략',
-        instructorName: '신동혁',
+        instructorName: '이수광',
         instructorOrg: '대외경제정책연구원(KIEP)',
         instructorTitle: '선임연구위원',
         date: '2026-11-25',
@@ -521,7 +521,7 @@
         purpose: '하반기 신규 전입자 및 미이수 직원을 대상으로 공공부문 생성형 AI 안전 활용 수칙과 핵심 역량을 내재화한다.',
         targetType: '전직원',
         topic: 'AI 입문',
-        instructorName: '박지훈',
+        instructorName: '정약용',
         instructorOrg: '한국지능정보사회진흥원(NIA)',
         instructorTitle: '수석연구원',
         date: '2026-12-04',
@@ -544,7 +544,7 @@
         purpose: '하반기 AI 역량 진단 결과 프롬프트 설계 보완 희망 직원을 대상으로 실제 기안문·검토보고서 첨삭 실습을 진행한다.',
         targetType: '전직원',
         topic: '프롬프트 엔지니어링',
-        instructorName: '김도윤',
+        instructorName: '정인지',
         instructorOrg: 'KAIST 김재철AI대학원',
         instructorTitle: '겸임교수',
         date: '2026-12-11',
@@ -669,7 +669,7 @@
       }
       const picked = shuffled.slice(0, targetEnrollCount);
 
-      // 시연 대표 교육생(EMP-0085 박선하, EMP-0084 정형석)이 핵심 시연 코스에 포함되도록 보장
+      // 시연 대표 교육생(EMP-0085 김홍도, EMP-0084 이항복)이 핵심 시연 코스에 포함되도록 보장
       const ensureEnrolled = (empId) => {
         const empObj = eligible.find((e) => e.id === empId);
         if (empObj && !picked.some((p) => p.id === empId)) {
@@ -834,7 +834,7 @@
       if (isDemoRespondH1 || rand() < 0.75) {
         let answersH1;
         if (emp.id === 'EMP-0085') {
-          // 박선하 사무관 상반기: 기초(57.1점)
+          // 김홍도 사무관 상반기: 기초(57.1점)
           answersH1 = { Q1: 4, Q2: 3, Q3: 4, Q4: 2, Q5: 3, Q6: 2, Q7: 5 };
         } else {
           answersH1 = {};
@@ -854,7 +854,7 @@
       if (!forceUnanswered && (isDemoRespondH2 || rand() < 0.60)) {
         let answersH2;
         if (emp.id === 'EMP-0085') {
-          // 박선하 사무관 하반기: 상반기 교육 3과정 수료 후 심화(75.0점)로 성장! (단, 프롬프트 설계 Q4=3, 데이터 활용 Q6=3 보완 필요)
+          // 김홍도 사무관 하반기: 상반기 교육 3과정 수료 후 심화(75.0점)로 성장! (단, 프롬프트 설계 Q4=3, 데이터 활용 Q6=3 보완 필요)
           answersH2 = { Q1: 5, Q2: 4, Q3: 5, Q4: 3, Q5: 4, Q6: 3, Q7: 5 };
         } else {
           // ※ 수료자 점수를 일부러 더 올리는 시연용 규칙 — 교육 효과의 근거가 아님. js/config.js SAMPLE_GROWTH_BOOST=false 로 끔
@@ -876,7 +876,7 @@
       {
         id: 'RMD-001',
         actorId: 'EMP-0081',
-        actorName: '김진솔 과장',
+        actorName: '이순신 과장',
         actorRoleLabel: '부서 담당자 (정보관리담당관)',
         targetCategory: '진단 미응답자',
         targetCount: 6,
@@ -887,7 +887,7 @@
       {
         id: 'RMD-002',
         actorId: 'EMP-0053',
-        actorName: '차태빈 과장',
+        actorName: '채제공 과장',
         actorRoleLabel: '실·국 담당자 (기획조정실)',
         targetCategory: '필수교육 미신청자',
         targetCount: 18,
@@ -901,14 +901,14 @@
       {
         id: 'LOG-001',
         createdAt: '2026-10-15 09:00',
-        actor: '정형석 사무관 (총괄 관리자)',
+        actor: '이항복 사무관 (총괄 관리자)',
         action: '역량 진단 회차 개설',
         detail: '「2026년 하반기 AI 역량 진단」 회차 개설 및 전 직원 알림 발송'
       },
       {
         id: 'LOG-002',
         createdAt: '2026-10-28 09:40',
-        actor: '정형석 사무관 (총괄 관리자)',
+        actor: '이항복 사무관 (총괄 관리자)',
         action: '교육 안내 발송',
         detail: '「글로벌 AI 거버넌스·통상 규범과 AI 정책·전략 포럼」 대상자 안내 발송 완료'
       }
@@ -917,6 +917,7 @@
     return {
       meta: {
         version: 'v3.0-demo',
+        nameSet: 'history', // 가상 이름 = 고려·조선 역사 인물 (ext-store.js refreshSampleNames 참고)
         seededAt: '2026-11-01 09:00',
         seedNumber: 20261101
       },
@@ -939,11 +940,11 @@
       reminders,
       audit_logs,
       defaultPersonas: {
-        student: 'EMP-0085', // 박선하 사무관 (정보관리담당관)
-        dept: 'EMP-0081',    // 김진솔 과장 (정보관리담당관)
-        bureau: 'EMP-0053',  // 차태빈 과장 (기획조정실)
-        org: 'EMP-0001',     // 성현연 과장 (산업통상부)
-        admin: defaultAdminEmp.id // 정형석 사무관 (총괄 관리자)
+        student: 'EMP-0085', // 김홍도 사무관 (정보관리담당관)
+        dept: 'EMP-0081',    // 이순신 과장 (정보관리담당관)
+        bureau: 'EMP-0053',  // 채제공 과장 (기획조정실)
+        org: 'EMP-0001',     // 맹사성 과장 (산업통상부)
+        admin: defaultAdminEmp.id // 이항복 사무관 (총괄 관리자)
       }
     };
   }

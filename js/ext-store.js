@@ -23,27 +23,27 @@
    * ========================================================================= */
   // 시드 과정에 실제 출강한 강사 10명 + 범정부 공유 강사풀 후보 10명 (가상 인물)
   const POOL_SEED = [
-    { name: '박지훈', org: '한국지능정보사회진흥원(NIA)', title: '수석연구원', topics: ['AI 입문', 'AI 정책·전략', '생성형 AI 활용'], style: '이론+사례', region: '세종·서울', fee: 'B', career: '공공 AI 윤리·보안 가이드라인 수립 참여, 중앙부처 출강 다수' },
-    { name: '이수진', org: '공공AX교육연구소', title: '대표강사', topics: ['생성형 AI 활용', '프롬프트 엔지니어링'], style: '실습 중심', region: '전국', fee: 'B', career: '보도자료·보고서 작성 AI 실습 과정 개발, 공공기관 120회 이상 출강' },
-    { name: '김도윤', org: 'KAIST 김재철AI대학원', title: '겸임교수', topics: ['프롬프트 엔지니어링', 'AI 에이전트', '생성형 AI 활용'], style: '워크숍', region: '서울·대전', fee: 'A', career: 'LLM 응용·프롬프트 설계 연구, 정책기획 워크숍 운영' },
-    { name: '정하늘', org: '산업연구원(KIET)', title: '데이터분석팀장', topics: ['데이터 분석', '산업 AI·제조 AX'], style: '실습 중심', region: '세종', fee: 'C', career: '산업통계 분석 및 AI 기반 시계열 예측 실무' },
-    { name: '최명석', org: '서울대학교 행정대학원', title: '교수', topics: ['관리자 AI 리더십', 'AI 정책·전략'], style: '토론·사례', region: '서울', fee: 'A', career: '공공 디지털전환 리더십 연구, 고위공무원 교육 출강' },
-    { name: '한승우', org: '한국표준협회(KSA)', title: '수석전문위원', topics: ['AI 업무 자동화', '산업 AI·제조 AX'], style: '실습 중심', region: '전국', fee: 'B', career: '시험·인증 업무 RPA·AI 자동화 컨설팅' },
-    { name: '오태양', org: '지능형행정랩', title: '소장', topics: ['AI 에이전트', 'AI 업무 자동화', '바이브코딩'], style: '실습 중심', region: '전국', fee: 'B', career: '행정 에이전트 설계·구축 프로젝트 다수' },
-    { name: '강민철', org: '한국산업기술기획평가원(KEIT)', title: '산업AI PD', topics: ['산업 AI·제조 AX', 'AI 정책·전략'], style: '세미나', region: '대구·세종', fee: 'C', career: '제조 AX R&D 기획·평가' },
-    { name: '윤서연', org: '코드포코리아 아카데미', title: '수석코치', topics: ['바이브코딩', 'AI 에이전트', '데이터 분석'], style: '실습 중심', region: '서울·온라인', fee: 'B', career: '비개발자 대상 노코드·바이브코딩 교육 코칭' },
-    { name: '신동혁', org: '대외경제정책연구원(KIEP)', title: '선임연구위원', topics: ['AI 정책·전략', '관리자 AI 리더십'], style: '세미나', region: '세종', fee: 'B', career: '글로벌 AI 거버넌스·디지털 통상 규범 연구' },
+    { name: '정약용', org: '한국지능정보사회진흥원(NIA)', title: '수석연구원', topics: ['AI 입문', 'AI 정책·전략', '생성형 AI 활용'], style: '이론+사례', region: '세종·서울', fee: 'B', career: '공공 AI 윤리·보안 가이드라인 수립 참여, 중앙부처 출강 다수' },
+    { name: '신숙주', org: '공공AX교육연구소', title: '대표강사', topics: ['생성형 AI 활용', '프롬프트 엔지니어링'], style: '실습 중심', region: '전국', fee: 'B', career: '보도자료·보고서 작성 AI 실습 과정 개발, 공공기관 120회 이상 출강' },
+    { name: '정인지', org: 'KAIST 김재철AI대학원', title: '겸임교수', topics: ['프롬프트 엔지니어링', 'AI 에이전트', '생성형 AI 활용'], style: '워크숍', region: '서울·대전', fee: 'A', career: 'LLM 응용·프롬프트 설계 연구, 정책기획 워크숍 운영' },
+    { name: '이순지', org: '산업연구원(KIET)', title: '데이터분석팀장', topics: ['데이터 분석', '산업 AI·제조 AX'], style: '실습 중심', region: '세종', fee: 'C', career: '산업통계 분석 및 AI 기반 시계열 예측 실무' },
+    { name: '류성룡', org: '서울대학교 행정대학원', title: '교수', topics: ['관리자 AI 리더십', 'AI 정책·전략'], style: '토론·사례', region: '서울', fee: 'A', career: '공공 디지털전환 리더십 연구, 고위공무원 교육 출강' },
+    { name: '홍대용', org: '한국표준협회(KSA)', title: '수석전문위원', topics: ['AI 업무 자동화', '산업 AI·제조 AX'], style: '실습 중심', region: '전국', fee: 'B', career: '시험·인증 업무 RPA·AI 자동화 컨설팅' },
+    { name: '최무선', org: '지능형행정랩', title: '소장', topics: ['AI 에이전트', 'AI 업무 자동화', '바이브코딩'], style: '실습 중심', region: '전국', fee: 'B', career: '행정 에이전트 설계·구축 프로젝트 다수' },
+    { name: '박제가', org: '한국산업기술기획평가원(KEIT)', title: '산업AI PD', topics: ['산업 AI·제조 AX', 'AI 정책·전략'], style: '세미나', region: '대구·세종', fee: 'C', career: '제조 AX R&D 기획·평가' },
+    { name: '신경준', org: '코드포코리아 아카데미', title: '수석코치', topics: ['바이브코딩', 'AI 에이전트', '데이터 분석'], style: '실습 중심', region: '서울·온라인', fee: 'B', career: '비개발자 대상 노코드·바이브코딩 교육 코칭' },
+    { name: '이수광', org: '대외경제정책연구원(KIEP)', title: '선임연구위원', topics: ['AI 정책·전략', '관리자 AI 리더십'], style: '세미나', region: '세종', fee: 'B', career: '글로벌 AI 거버넌스·디지털 통상 규범 연구' },
     // ---- 범정부 공유 강사풀 후보 (본 기관 출강 이력 없음, 타 기관 평가 공유) ----
-    { name: '문가은', org: '디지털정부아카데미', title: '책임교수', topics: ['AI 입문', '생성형 AI 활용', 'AI 정책·전략'], style: '이론+실습', region: '전국·온라인', fee: 'B', career: '지자체·공공기관 AI 리터러시 과정 운영', ext: { rating: 4.71, count: 14, orgs: 6 } },
-    { name: '서지환', org: '공공데이터활용지원센터', title: '전문위원', topics: ['데이터 분석', 'AI 업무 자동화'], style: '실습 중심', region: '서울·세종', fee: 'C', career: '공공데이터 분석·시각화 실습 과정 설계', ext: { rating: 4.58, count: 11, orgs: 5 } },
-    { name: '배하린', org: 'AI행정혁신포럼', title: '연구위원', topics: ['AI 에이전트', '프롬프트 엔지니어링'], style: '워크숍', region: '전국', fee: 'B', career: '업무용 AI 에이전트 설계 방법론 강의', ext: { rating: 4.66, count: 9, orgs: 4 } },
-    { name: '임도현', org: '한빛AI교육원', title: '수석강사', topics: ['바이브코딩', '생성형 AI 활용'], style: '실습 중심', region: '온라인', fee: 'C', career: '공무원 대상 바이브코딩 입문 온라인 과정 운영', ext: { rating: 4.42, count: 17, orgs: 9 } },
-    { name: '조은비', org: '미래리더십연구소', title: '대표', topics: ['관리자 AI 리더십'], style: '토론·사례', region: '서울', fee: 'A', career: '관리자 변화관리·AI 전환 리더십 코칭', ext: { rating: 4.79, count: 8, orgs: 5 } },
-    { name: '남궁현', org: '스마트제조혁신센터', title: '센터장', topics: ['산업 AI·제조 AX', 'AI 업무 자동화'], style: '현장 사례', region: '경기·충청', fee: 'B', career: '중소 제조현장 AI 도입 컨설팅 200건' },
-    { name: '하윤슬', org: '정보보호교육센터', title: '책임연구원', topics: ['AI 입문', 'AI 정책·전략'], style: '이론+사례', region: '전국', fee: 'C', career: '공공부문 AI 보안·개인정보 보호 교육', ext: { rating: 4.55, count: 21, orgs: 12 } },
-    { name: '권태오', org: '데이터사이언스랩', title: '대표', topics: ['데이터 분석', '바이브코딩'], style: '실습 중심', region: '서울', fee: 'B', career: '엑셀·파이썬 데이터 분석 실습 강의', ext: { rating: 4.37, count: 6, orgs: 3 } },
-    { name: '유채원', org: '공공커뮤니케이션연구원', title: '선임연구원', topics: ['생성형 AI 활용', '프롬프트 엔지니어링'], style: '실습 중심', region: '세종·온라인', fee: 'C', career: '보도자료·연설문 AI 작성 실습 과정 개발', ext: { rating: 4.63, count: 12, orgs: 7 } },
-    { name: '백승민', org: '국가정책AI연구회', title: '연구위원', topics: ['AI 정책·전략', 'AI 에이전트'], style: '세미나', region: '전국', fee: 'B', career: 'AI 기본법·공공 AI 거버넌스 해설' }
+    { name: '최한기', org: '디지털정부아카데미', title: '책임교수', topics: ['AI 입문', '생성형 AI 활용', 'AI 정책·전략'], style: '이론+실습', region: '전국·온라인', fee: 'B', career: '지자체·공공기관 AI 리터러시 과정 운영', ext: { rating: 4.71, count: 14, orgs: 6 } },
+    { name: '서유구', org: '공공데이터활용지원센터', title: '전문위원', topics: ['데이터 분석', 'AI 업무 자동화'], style: '실습 중심', region: '서울·세종', fee: 'C', career: '공공데이터 분석·시각화 실습 과정 설계', ext: { rating: 4.58, count: 11, orgs: 5 } },
+    { name: '성삼문', org: 'AI행정혁신포럼', title: '연구위원', topics: ['AI 에이전트', '프롬프트 엔지니어링'], style: '워크숍', region: '전국', fee: 'B', career: '업무용 AI 에이전트 설계 방법론 강의', ext: { rating: 4.66, count: 9, orgs: 4 } },
+    { name: '정약전', org: '한빛AI교육원', title: '수석강사', topics: ['바이브코딩', '생성형 AI 활용'], style: '실습 중심', region: '온라인', fee: 'C', career: '공무원 대상 바이브코딩 입문 온라인 과정 운영', ext: { rating: 4.42, count: 17, orgs: 9 } },
+    { name: '김석문', org: '미래리더십연구소', title: '대표', topics: ['관리자 AI 리더십'], style: '토론·사례', region: '서울', fee: 'A', career: '관리자 변화관리·AI 전환 리더십 코칭', ext: { rating: 4.79, count: 8, orgs: 5 } },
+    { name: '이지함', org: '스마트제조혁신센터', title: '센터장', topics: ['산업 AI·제조 AX', 'AI 업무 자동화'], style: '현장 사례', region: '경기·충청', fee: 'B', career: '중소 제조현장 AI 도입 컨설팅 200건' },
+    { name: '유형원', org: '정보보호교육센터', title: '책임연구원', topics: ['AI 입문', 'AI 정책·전략'], style: '이론+사례', region: '전국', fee: 'C', career: '공공부문 AI 보안·개인정보 보호 교육', ext: { rating: 4.55, count: 21, orgs: 12 } },
+    { name: '안정복', org: '데이터사이언스랩', title: '대표', topics: ['데이터 분석', '바이브코딩'], style: '실습 중심', region: '서울', fee: 'B', career: '엑셀·파이썬 데이터 분석 실습 강의', ext: { rating: 4.37, count: 6, orgs: 3 } },
+    { name: '이제마', org: '공공커뮤니케이션연구원', title: '선임연구원', topics: ['생성형 AI 활용', '프롬프트 엔지니어링'], style: '실습 중심', region: '세종·온라인', fee: 'C', career: '보도자료·연설문 AI 작성 실습 과정 개발', ext: { rating: 4.63, count: 12, orgs: 7 } },
+    { name: '김정호', org: '국가정책AI연구회', title: '연구위원', topics: ['AI 정책·전략', 'AI 에이전트'], style: '세미나', region: '전국', fee: 'B', career: 'AI 기본법·공공 AI 거버넌스 해설' }
   ];
 
   function buildInstructorPool() {
@@ -94,7 +94,7 @@
         rehire: rand() > 0.15,
         note: notes[Math.floor(rand() * notes.length)],
         evaluatedAt: `${c.date} 18:30`,
-        evaluator: '정형석'
+        evaluator: '이항복'
       });
     });
   }
@@ -514,6 +514,60 @@
     return { count: db.employees.length };
   }
 
+  /* =========================================================================
+   * 가상 이름 교체 (2026-12-23)
+   * 이전 버전을 열어 본 브라우저에는 예전 가상 이름이 저장돼 있으므로 새 이름(고려·조선 인물)으로 한 번 바꿉니다.
+   * 예전 이름 자체는 코드에 남기지 않고 2글자 확인값(SIG)만 비교하므로, 직접 올린 명단·강사의 이름은 바뀌지 않습니다.
+   * ========================================================================= */
+  const SIG_EMP = 'hydpittmbuzmevad7h2d9eyqouula5ix9hjirxbenux1nld5aq59z560k9dwn65d9yxheluc24e1fxou4as5pl998de7sdvdihr27hh8u51idwswl5wijohdkhaphkmyb65du2sa29vtix5482d9006xkt1lkunt15qsf9zapymm0elabuxxule92eq3g1nxh6x96peq05tc2doel6hxbhhqo1hiwipy7bz1ipv8eaadxlh6te1uyyadxlnpeyad2lry37st9ueumyv1b52qfece251l2d6emlyudm12wq2drm5tl1kqnftwed0lt68dhd415tehmh6asla5qq81blnutpe8ljvxya9p5ry79ym8vjxhxx7uel898q4xd6mxf0jl1e16c2itmyr1b9qlkejx1ezu3l39yon7mynxdpbecqoab1jez2iawd8pd819d83qqretop3phtyxogmdzlvtyh50oxtozwjh6gwh15gso6z6gxz1w91t9qwq2l2ki1xh6qra9pjet922d9myjhf2z166liwabar95e50da99odvqyuq97uz1lhser5ap4bw4dlfhnrxf9p2h7h1loz1173wht9fd06w7hqidph4qygixes49cxbxqarubihmvcvm12m9d1kzntcmwex2e1c59ljl4tbgl96xaqcmz1u8zqo91mox45i3by390hj26h068i1q6hv57166idpqn1m10pcm3zw5qdsx34nhuyj8xpneq6y5awaxfrw26h5ki1h59g29yp6x5uj6llpp91ukjw4q2yo56ptlts4xt2wdbo9628otsy1x2tst22w1utxt6dm6udixf5td4uicvi89metdf9isv6iqfmd5j124h28kxd6ye2n2gneli88l5vjhvh72v9hdk2a8oepditcl000tmo8h8s7yb9gu2xpkth3lghnq4645fpcmjpo1aqkyvteosml1cxwc6pxiwwcmlhjg8spmx6wtnqqxspolclqdzdqaat01sd1m9xz27kyhhto6qdm6ypwiydpyx549hldz1dl9zru29l0jghiyo6f9um0ejiitrp1e1qohj5rjepgl3pk6aouw1pecnlsdnhp5oax9xqxuqr1rreigyhpt3muc19blf0oxc9uq99nzihxh6dl97ta8gowvjl3ll6ztzestye8869jokdw7gxm7pvb97dwlcbk2ppn5emjiq690n02dl4pl4888yp1dzx320dntr9jlkt16js0ufavun6en8r1mh5cd4hoi98mg0lklimewt67yvf39qswt0enlite5gutxtinobt45j85xbxkmrbftja19bia1xdm1ts4pfknaaivyrpuuhufozl081t16ztnq1oclq5mqnlrgdicsxugljf5xh1upq59l8hjyacq3itiosh2s9mkgw5y5te4o0610orqmj101ugmk4dzaz1b29s2bn9m2lidu8hwnraolb0gqn11819vhf6k110l9n5qxdtx83mekbadx50r2fqiazempdyyxqdx4zt0tzmn18twphxtyje9aiho5om0v491tl4mq2wxhy9ghbiawd00u1hwsbi2oo9nqxt8tp9dx51jd4x3tkt3luwpt39xt0tzhtugpwtjss9cpotjtacrpr6tn1pf31dzjppjkq6rgn9ww1lkt06fpthvgqc75oltb39vpqi3ottc1nuxl7l6dghmdj81e560ddsbuf97umlolyh88g8v6zcodo0qxfgd6f5juqkuoc9o2q5fxel81y4muyus8bxr5kxzit2mgyoi4uiy3l1uhyuttalcyft5p4md5w5atq5w91m9gcpj1f1e6dlpw523ngxbpgxotlqq93e1o0ewkioep0pu5ofjss2fx63315qndkxsd6efh9kxh2mmkmjh1gtl6klvxl9dhmkduquu6x6aeh2f92ibd69jx8ujhqd8h7hd0io998908gd2dqajgb87f39ztmpmw';
+  const SIG_INS = 'tiwpexlazhxociaasx1dpd2535gd2ls489wdbp99';
+  function nameSig(s) {
+    let h = 7;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 1296;
+    return Math.floor(h / 36).toString(36) + (h % 36).toString(36);
+  }
+  function refreshSampleNames() {
+    const db = Store.getDB();
+    if (!db || (db.meta && db.meta.nameSet === 'history')) return;
+    const empMap = {}; const insMap = {};
+    const raw = {};
+    (window.AI360_RAW_EMPLOYEES || []).forEach((r) => { raw[`EMP-${String(r[0]).padStart(4, '0')}`] = r; });
+    (db.employees || []).forEach((e) => {
+      const r = raw[e.id];
+      if (!r || !e.name || e.name === r[5] || nameSig(e.name) !== SIG_EMP.substr((r[0] - 1) * 2, 2)) return;
+      empMap[e.name] = r[5]; e.name = r[5];
+    });
+    (db.instructors || []).forEach((x) => {
+      const i = Number(String(x.id).slice(4)) - 1; const p = POOL_SEED[i];
+      if (!p || x.name === p.name || x.org !== p.org || nameSig(x.name) !== SIG_INS.substr(i * 2, 2)) return;
+      insMap[x.name] = p.name; x.name = p.name;
+    });
+    const ek = Object.keys(empMap); const ik = Object.keys(insMap);
+    if (ek.length || ik.length) {
+      // 기록 문장 속 이름: 직원은 「이름 + 직급」일 때만, 강사는 단어로 떨어져 있을 때 바꿈
+      const eRe = ek.length ? new RegExp(`(^|[^가-힣])(${ek.join('|')})(?= (?:과장|서기관|사무관|주무관))`, 'g') : null;
+      const iRe = ik.length ? new RegExp(`(^|[^가-힣])(${ik.join('|')})(?![가-힣])`, 'g') : null;
+      const NAME_KEYS = ['evaluator', 'actorName', 'actor'];
+      const walk = (o) => {
+        Object.keys(o).forEach((k) => {
+          const v = o[k];
+          if (v && typeof v === 'object') { walk(v); return; }
+          if (typeof v !== 'string' || v.length > 200000 || v.startsWith('data:')) return;
+          if (NAME_KEYS.includes(k) && Object.prototype.hasOwnProperty.call(empMap, v)) { o[k] = empMap[v]; return; }
+          let s = v;
+          if (eRe) s = s.replace(eRe, (m, a, n) => a + empMap[n]);
+          if (iRe) s = s.replace(iRe, (m, a, n) => a + insMap[n]);
+          if (s !== v) o[k] = s;
+        });
+      };
+      Object.keys(db).forEach((k) => { if (k !== 'employees' && k !== 'instructors' && db[k] && typeof db[k] === 'object') walk(db[k]); });
+      (db.instructors || []).forEach((x) => walk({ e: x.evaluations || [] }));
+    }
+    db.meta = db.meta || {}; db.meta.nameSet = 'history';
+    Store.saveDB(false);
+  }
+
+  refreshSampleNames();
   ensureExtensions();
 
   // 데이터 초기화(resetDatabase) 시에도 확장 데이터 재생성
