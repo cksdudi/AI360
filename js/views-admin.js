@@ -66,6 +66,8 @@
   let wsMoreOpen = false;    // (v8) [더보기] 탭 줄 펼침
   let stageCfg = null; // v5: 교육관리 단계별 화면(신청받기·교육 당일·마무리) 설정
   let lastStageMenu = null;
+  let lastEvidence = '';
+  let keepReportText = () => {}; // 다른 화면으로 옮기기 전에 고치던 결과보고서 글을 저장
   const courseMenuId = () => (stageCfg ? stageCfg.menuId : 'admin-courses');
 
   // (v8) 교육 진행 — 4단계 중 현재 단계 화면
@@ -96,6 +98,13 @@
       s.wsTab = null;
     } else if (lastStageMenu !== menuId || !allTabs.some((t) => t[0] === activeWorkspaceTab)) {
       activeWorkspaceTab = stageCfg.tabs[0][0]; wsMoreOpen = false;
+    }
+    // 마무리 목록의 숫자(신청 · 출석수료 · 만족도)를 누르면 근거 화면, 뒤로가기로 원래 화면
+    const evi = menuId === 'edu-report' ? (s.evidence || '') : '';
+    if (evi !== lastEvidence) {
+      if (evi) { activeWorkspaceTab = evi === 'satisfaction' ? 'satisfaction' : 'roster'; wsMoreOpen = true; if (evi !== 'satisfaction') rosterSubTab = evi; }
+      else if (menuId === 'edu-report' && lastStageMenu === menuId) { activeWorkspaceTab = 'report'; wsMoreOpen = false; }
+      lastEvidence = evi;
     }
     lastStageMenu = menuId;
     renderAdminCourses(container);
@@ -456,6 +465,14 @@
     }
 
     const summary = selectedId ? Store.getCourseSummary(selectedId) : null;
+    // 마무리 단계 목록에는 교육별 신청 · 출석수료 · 만족도를 함께 표시
+    const showStats = !!stageCfg && stageCfg.menuId === 'edu-report';
+    const on = (c, k) => c.id === selectedId && (activeWorkspaceTab === 'satisfaction' ? k === 'satisfaction' : activeWorkspaceTab === 'roster' && rosterSubTab === k);
+    const statCells = (c) => {
+      const x = c.id === selectedId && summary ? summary : Store.getCourseSummary(c.id);
+      const cell = (k, label, val, tip) => `<button type="button" class="cs-stat ${on(c, k) ? 'on' : ''}" data-evidence="${k}" data-cid="${esc(c.id)}" title="${tip}" aria-label="${esc(c.title)} ${label} ${val} — ${tip}"><small>${label}</small><b>${val}</b></button>`;
+      return `<span class="cs-stats">${cell('enrolled', '신청', `${x.enrollList.length}명`, '신청자 명단 보기')}${cell('completed', '출석·수료', `${x.completeList.length}명`, '출석·수료자 명단 보기')}${cell('satisfaction', '만족도', x.satList.length ? `${Number(x.satOverallAvg).toFixed(2)}점` : '-', '만족도 응답 결과 보기')}</span>`;
+    };
 
     container.innerHTML = `
       <div class="page-head">
@@ -471,7 +488,7 @@
       </div>
 
       <!-- 왼쪽 교육 목록 — 하나를 누르면 오른쪽에 상세 내용이 열림 (좁은 화면은 아래로) -->
-      <div class="cs-split">
+      <div class="cs-split ${showStats ? 'has-stats' : ''}">
         <div class="card cs-list">
           <div class="cs-list-head">
             <span class="pane-title">교육 목록 (${filteredCourses.length}건)</span>
@@ -486,13 +503,21 @@
           <div class="cs-items">
           ${filteredCourses.map((c) => {
             const todo = Store.getCourseNextTodo(c);
-            const on = c.id === selectedId;
+            const picked = c.id === selectedId;
+            const tags = `<span class="cs-tags"><span class="status-chip">${esc(L(c.status))}</span>${todo.text !== L(c.status) ? `<span class="todo-badge tone-${todo.tone}">${esc(todo.text)}</span>` : ''}</span>`;
+            const pick = `data-select-course="${esc(c.id)}" ${picked ? 'aria-current="true"' : ''}`;
+            // 마무리: 교육명을 누르면 결과보고서, 숫자를 누르면 그 숫자의 근거(명단 · 만족도 결과)
+            if (showStats) return `
+              <div class="cs-item ${picked ? 'on' : ''}">
+                <button type="button" class="cs-pick" ${pick}><strong>${esc(c.title)}</strong><span class="cs-meta">📅 ${esc(c.date)} · 👤 ${esc(c.instructorName)}</span>${tags}</button>
+                ${statCells(c)}
+              </div>`;
             return `
-              <button type="button" class="cs-item ${on ? 'on' : ''}" data-select-course="${esc(c.id)}" ${on ? 'aria-current="true"' : ''}>
+              <button type="button" class="cs-item ${picked ? 'on' : ''}" ${pick}>
                 <strong>${esc(c.title)}</strong>
                 <span class="cs-meta">📅 ${esc(c.date)} ${esc(c.startTime)}~${esc(c.endTime)}</span>
                 <span class="cs-meta">📍 ${esc(c.place)} · 👤 ${esc(c.instructorName)}</span>
-                <span class="cs-tags"><span class="status-chip">${esc(L(c.status))}</span>${todo.text !== L(c.status) ? `<span class="todo-badge tone-${todo.tone}">${esc(todo.text)}</span>` : ''}</span>
+                ${tags}
               </button>`;
           }).join('') || `<div class="empty-hint">이 단계에 해당하는 교육이 없습니다.${stageCfg && stageCfg.menuId === 'edu-demand' ? ' 「① 교육 만들기」에서 새 교육을 만드세요.' : ''}</div>`}
           </div>
@@ -522,12 +547,22 @@
     container.querySelectorAll('[data-select-course]').forEach((el) => {
       el.addEventListener('click', () => {
         const id = el.dataset.selectCourse;
-        if (id === selectedId && window.innerWidth > 1180) return;
+        if (id === selectedId && window.innerWidth > 1180 && !(showStats && activeWorkspaceTab !== 'report')) return;
+        keepReportText();
         accScrollTo = true;
         Store.setActiveMenu(courseMenuId(), { selectedCourseId: id });
       });
     });
 
+    container.querySelectorAll('[data-evidence]').forEach((el) => {
+      el.addEventListener('click', () => {
+        keepReportText();
+        accScrollTo = true;
+        Store.setActiveMenu('edu-report', { selectedCourseId: el.dataset.cid, evidence: el.dataset.evidence });
+      });
+    });
+
+    keepReportText = () => {};
     if (summary && filteredCourses.some((c) => c.id === selectedId)) {
       bindWorkspaceEvents(container, summary);
     }
@@ -553,11 +588,11 @@
             <span class="text-muted">🎯 ${esc(formatTargetSummary(course))} · 정원 ${course.capacity}명</span>
           </div>
           <div class="ws-head-actions-row">
-            <div class="ws-quick-stats">
+            ${stageCfg && stageCfg.menuId === 'edu-report' ? '' : `<div class="ws-quick-stats">
               <div><small>신청</small><strong>${summary.enrollList.length}명</strong></div>
               <div><small>출석·수료</small><strong>${summary.completeList.length}명</strong></div>
               <div><small>만족도</small><strong>${summary.satOverallAvg || '-'}점</strong></div>
-            </div>
+            </div>`}
             <button id="btn-edit-course" class="btn btn-sm btn-outline" title="교육명 · 필수교육 여부 · 일자 · 시간 · 장소 · 정원 · 강사 수정">✏️ 정보 수정</button>
             <button id="btn-delete-course" class="btn btn-sm btn-danger-outline">🗑️ 과정 삭제</button>
           </div>
@@ -946,7 +981,7 @@
       <div class="card-header">
         <div>
           <h3>교육 결과보고서</h3>
-          <p class="text-muted">참여·만족도 수치와 현장 사진은 자동으로 들어갑니다. 왼쪽 글을 고치면 오른쪽 한글 서식에 바로 반영됩니다.</p>
+          <p class="text-muted">참여·만족도 수치와 현장 사진은 자동으로 들어갑니다. 왼쪽 글은 제목·단락명까지 모두 고칠 수 있고, 고치면 오른쪽에 바로 반영됩니다.</p>
         </div>
         <div class="btn-row">
           <button id="btn-ai-report-draft" class="btn btn-outline">🤖 AI 초안 다시 작성</button>
@@ -961,16 +996,9 @@
         ? ''
         : '<div class="info-Banner warn mb-12">아직 만족도 응답이 없습니다. 교육 당일 QR로 응답을 받은 뒤 확정하거나, 응답 없이 확정할 수도 있습니다.</div>'}
 
-      <div class="doc-editor-preview-grid">
+      <div class="doc-editor-preview-grid rep-grid">
         <div class="doc-edit-pane">
-          <label class="form-label">결과보고서 제목</label>
-          <input id="rep-title" class="form-input mb-10" value="${esc(reportTitle(course, report))}">
-          <label class="form-label">교육성과</label>
-          <textarea id="rep-ach" rows="4" class="form-textarea mb-10">${esc(report.achievements)}</textarea>
-          <label class="form-label">만족도조사 세부 의견 <small class="text-muted">만족도 아래 점선 상자</small></label>
-          <textarea id="rep-imp" rows="4" class="form-textarea mb-10">${esc(report.implications)}</textarea>
-          <label class="form-label">향후 계획</label>
-          <textarea id="rep-fut" rows="5" class="form-textarea mb-12">${esc(report.futurePlan)}</textarea>
+          ${reportEditorHTML(summary)}
 
           ${course.status !== '결과보고 완료' ? window.AI360FlowViews.instructorQuickEvalHTML(course) : ''}
           <details class="optional-box" ${report.photos.length > 2 || report.rosterScan ? 'open' : ''}>
@@ -1141,41 +1169,130 @@
 
   /* 교육 결과보고서 A4 — 한글 「교육결과보고서」 서식과 같은 모양 (growth.css .plan-hwp 공용)
    * 참여 · 만족도 수치는 집계에서 바로 채우고, 문장은 왼쪽 입력칸 내용을 사용 */
-  function buildOfficialReportHTML(summary, draft) {
+  const reportLines = (x) => String(x || '').split('\n').map((l) => l.replace(/^\s*(?:[ㅇ○◦●•·-]\s*|o\s+)/, '').trim()).filter(Boolean);
+
+  /* 보고서에 들어갈 자동 문장 — 등록 정보 · 집계 · AI 초안
+   *  (report.edits는 칸이 나뉘어 있던 예전 저장본 호환용, 지금은 report.text에 글 전체를 저장) */
+  function reportAuto(summary) {
     const { course, docBundle } = summary;
-    const report = Object.assign({}, docBundle.report, draft || {});
-    const toLines = (x) => String(x || '').split('\n').map((l) => l.replace(/^\s*(?:[ㅇ○◦●•·-]\s*|o\s+)/, '').trim()).filter(Boolean);
+    const report = docBundle.report;
     const m = String(course.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
     const day = m ? `${+m[1]}년 ${+m[2]}월 ${+m[3]}일(${'일월화수목금토'[new Date(+m[1], +m[2] - 1, +m[3]).getDay()]})` : course.date;
     const who = String(course.targetType || '').startsWith('간부') ? '(간부교육)' : course.targetType === 'AI리더' ? '(AI리더교육)' : '';
     const insTitle = course.instructorTitle && course.instructorTitle !== '전문강사' ? ` ${course.instructorTitle}` : '';
-    const h = (k, v) => `<div class="ph-h"><span class="ph-b">□</span><span><b>${esc(k)}</b>${v ? ` : <strong>${esc(v)}</strong>` : ''}</span></div>`;
-    const li = (x) => `<div class="ph-li"><span class="ph-b">ㅇ</span><span>${esc(x)}</span></div>`;
-
     const hasSat = summary.satList.length > 0;
     const best = summary.satItemAvgs.slice().sort((a, b) => b.avg - a.avg)[0];
-    const notes = [...(hasSat && best && best.avg ? [`「${best.text}」 문항 최고 평가`] : []), ...toLines(report.implications)];
+    const notes = [...(hasSat && best && best.avg ? [`「${best.text}」 문항 최고 평가`] : []), ...reportLines(report.implications)];
     // 위에서 이미 보여 준 참여 · 만족도 수치 문장은 반복하지 않음
-    const results = [...toLines(report.achievements).filter((l) => !/^신청\s*\d+명.*수료/.test(l) && !/^만족도\s*[\d.]+\s*점/.test(l)), ...toLines(report.futurePlan)];
-    const photos = (report.photos || []).slice(0, 4);
+    const results = [...reportLines(report.achievements).filter((l) => !/^신청\s*\d+명.*수료/.test(l) && !/^만족도\s*[\d.]+\s*점/.test(l)), ...reportLines(report.futurePlan)];
+    return {
+      name: course.title + who,
+      when: `${day} ${course.startTime}~${course.endTime}`,
+      place: course.place,
+      ins: `${course.instructorName}${insTitle}${course.instructorOrg ? ` (${course.instructorOrg})` : ''}`,
+      join: `신청 ${summary.enrollList.length}명(정원 대비 ${summary.enrollRateOfCap}%), 출석·수료 ${summary.completeList.length}명(수료율 ${summary.completionRate}%), 1인당 ${course.hours}시간 이수 인정`,
+      sat: hasSat ? `${Number(summary.satOverallAvg).toFixed(2)}점/5점(응답률 ${summary.satResponseRate}%)` : '응답 없음',
+      notes: notes.map((x) => `- ${x}`).join('\n'),
+      results: results.map((x) => `ㅇ ${x}`).join('\n')
+    };
+  }
 
+  /* 결과보고서 글 전체(제목 · 단락명 포함) — 왼쪽 편집칸 하나로 고침
+   *  report.text: 고친 글 전체(안 고쳤으면 null) / report.textBase: 고칠 당시의 자동 값
+   *  담당자가 손대지 않은 값은 신청 · 만족도 · 교육 정보가 바뀌면 고친 글 안에서도 따라 바뀜 */
+  function reportParts(summary) {
+    const n = Math.min(4, (summary.docBundle.report.photos || []).length);
+    return Object.assign({ title: `${summary.course.title} 결과보고서`, photo: n ? `(${n}매)` : '' }, reportAuto(summary));
+  }
+  function composeReport(v) {
+    const kv = (k, x) => (String(x).trim() ? [`ㅇ ${k} : ${String(x).trim()}`] : []);
+    return [
+      v.title, '- 정보관리담당관 -', '',
+      `□ 교육명 : ${v.name}`, ...kv('일시', v.when), ...kv('장소', v.place), ...kv('강사명', v.ins), '',
+      '□ 교육결과', ...kv('교육참여 결과', v.join), ...kv('만족도조사 결과', v.sat), ...(v.notes ? [v.notes] : []),
+      ...(v.results ? ['', '□ 교육성과 및 향후 계획', v.results] : []),
+      ...(v.photo ? ['', `□ 교육 현장 사진 ${v.photo}`] : [])
+    ].join('\n');
+  }
+  const splitLines = (x) => String(x || '').split('\n');
+  const normReport = (x) => splitLines(x).map((l) => l.trim()).filter(Boolean).join('\n');
+  // 여러 줄 묶음(세부 의견 · 교육성과)이 글 안에 고치지 않은 그대로 있는 위치 (없으면 -1)
+  function blockAt(lines, block) {
+    const b = splitLines(block).map((l) => l.trim());
+    if (!block) return -1;
+    return lines.findIndex((_, i) => b.every((x, k) => (lines[i + k] || '').trim() === x));
+  }
+  function reportText(summary, now) {
+    const report = summary.docBundle.report; const auto = now || reportParts(summary);
+    if (report.text === undefined || report.text === null) {
+      return composeReport(Object.assign({}, auto, { title: reportTitle(summary.course, report) }, report.edits || {}));
+    }
+    const base = report.textBase || {}; let lines = splitLines(report.text);
+    const valueLine = (val) => (val ? lines.findIndex((l, i) => i > 0 && l.trimEnd().endsWith(val) && l.trimEnd().slice(0, -val.length).trimEnd().endsWith(':')) : -1);
+    if (base.title && lines[0].trim() === base.title) lines[0] = auto.title;
+    ['name', 'when', 'place', 'ins', 'join', 'sat'].forEach((k) => {
+      if (!base[k] || base[k] === auto[k] || !auto[k]) return;
+      const i = valueLine(base[k]);
+      if (i > 0) lines[i] = lines[i].trimEnd().slice(0, -base[k].length) + auto[k];
+    });
+    const ph = base.photo ? lines.findIndex((l) => /^\s*□/.test(l) && l.trimEnd().endsWith(base.photo)) : -1;
+    if (base.photo !== auto.photo) {
+      if (ph >= 0 && auto.photo) lines[ph] = lines[ph].trimEnd().slice(0, -base.photo.length) + auto.photo;
+      else if (ph >= 0) lines.splice(ph, 1);
+      else if (!base.photo) lines.push('', `□ 교육 현장 사진 ${auto.photo}`);
+    }
+    ['notes', 'results'].forEach((k) => {
+      if ((base[k] || '') === auto[k]) return;
+      const at = blockAt(lines, base[k]);
+      if (at >= 0) lines.splice(at, splitLines(base[k]).length, ...(auto[k] ? splitLines(auto[k]) : []));
+      else if (!base[k] && k === 'notes') { const s = valueLine(auto.sat); if (s > 0) lines.splice(s + 1, 0, ...splitLines(auto.notes)); }
+      else if (!base[k]) {
+        const p = auto.photo ? lines.findIndex((l) => /^\s*□/.test(l) && l.trimEnd().endsWith(auto.photo)) : -1;
+        lines.splice(p >= 0 ? p : lines.length, 0, '□ 교육성과 및 향후 계획', ...splitLines(auto.results), '');
+      }
+    });
+    return lines.join('\n').trimEnd();
+  }
+
+  function reportEditorHTML(summary) {
+    const auto = composeReport(reportParts(summary)); const text = reportText(summary);
     return `
-      <div class="official-doc-sheet plan-hwp hwp-report">
-        <h1 class="ph-title">${esc(reportTitle(course, report))}</h1>
-        <div class="ph-dept">- 정보관리담당관 -</div>
-        ${h('교육명', course.title + who)}
-        ${h('교육개요')}
-        ${li(`일시 : ${day} ${course.startTime}~${course.endTime}`)}
-        ${li(`장소 : ${course.place}`)}
-        ${li(`강사명 : ${course.instructorName}${insTitle}${course.instructorOrg ? ` (${course.instructorOrg})` : ''}`)}
-        ${h('교육결과')}
-        ${li(`교육참여 결과 : 신청 ${summary.enrollList.length}명(정원 대비 ${summary.enrollRateOfCap}%), 출석·수료 ${summary.completeList.length}명(수료율 ${summary.completionRate}%), 1인당 ${course.hours}시간 이수 인정`)}
-        ${li(hasSat ? `만족도조사 결과 : ${Number(summary.satOverallAvg).toFixed(2)}점/5점(응답률 ${summary.satResponseRate}%)` : '만족도조사 결과 : 응답 없음')}
-        ${notes.length ? `<div class="ph-note">${notes.map((x) => `<div><span>-</span><span>${esc(x)}</span></div>`).join('')}</div>` : ''}
-        ${results.length ? h('교육성과 및 향후 계획') + results.map(li).join('') : ''}
-        ${photos.length ? `<div class="ph-photos">${h(`교육 현장 사진 (${photos.length}매)`)}<div class="ph-photo-grid">${photos.map((src, i) => `<figure><img src="${src}" alt="교육 현장 사진 ${i + 1}"><figcaption>교육 현장 사진 ${i + 1}</figcaption></figure>`).join('')}</div></div>` : ''}
-      </div>
-    `;
+      <div class="rep-lb"><label for="rep-text">보고서 내용</label><button type="button" class="rep-auto" id="rep-reset" ${normReport(auto) === normReport(text) ? 'hidden' : ''}>↺ 자동 내용으로 되돌리기</button></div>
+      <textarea id="rep-text" class="form-textarea rep-ta" rows="20" spellcheck="false" aria-describedby="rep-help">${esc(`\n${text}`)}</textarea>
+      <p class="rep-help" id="rep-help">첫 줄은 제목입니다. 줄 앞에 <b>□</b>는 단락명, <b>ㅇ</b>는 항목, <b>-</b>는 점선 상자로 표시됩니다.</p>`;
+  }
+
+  /* 교육 결과보고서 A4 — 한글 「교육결과보고서」 서식과 같은 모양 (growth.css .plan-hwp 공용)
+   * 왼쪽 글을 줄 단위로 읽어 서식을 입힘. 사진은 항상 맨 끝 */
+  function buildOfficialReportHTML(summary, draftText) {
+    const photos = (summary.docBundle.report.photos || []).slice(0, 4);
+    const lines = splitLines(draftText === undefined ? reportText(summary) : draftText).map((l) => l.trim()).filter(Boolean);
+    const out = []; let notes = []; let head = false; let titled = false;
+    const flush = () => { if (notes.length) out.push(`<div class="ph-note">${notes.map((x) => `<div><span>-</span><span>${esc(x)}</span></div>`).join('')}</div>`); notes = []; };
+    lines.forEach((l) => {
+      const isHead = /^[□■▢]/.test(l); const li = l.match(/^(?:[ㅇ○◦●•]\s*|o\s+)(.*)$/);
+      if (!head && !isHead && !li) {
+        out.push(titled ? `<div class="ph-dept">${esc(l)}</div>` : `<h1 class="ph-title">${esc(l)}</h1>`);
+        titled = true; return;
+      }
+      head = true;
+      const nt = l.match(/^[-–]\s*(.*)$/);
+      if (nt) { if (nt[1]) notes.push(nt[1]); return; }
+      flush();
+      if (isHead) {
+        const x = l.slice(1).trim(); const i = x.search(/\s*:\s/);
+        const k = i > 0 ? x.slice(0, i) : x; const val = i > 0 ? x.slice(i).replace(/^\s*:\s/, '').trim() : '';
+        out.push(`<div class="ph-h"><span class="ph-b">□</span><span><b>${esc(k)}</b>${val ? ` : <strong>${esc(val)}</strong>` : ''}</span></div>`);
+      } else if (li) { if (li[1]) out.push(`<div class="ph-li"><span class="ph-b">ㅇ</span><span>${esc(li[1])}</span></div>`); }
+      else out.push(`<div class="ph-p">${esc(l)}</div>`);
+    });
+    flush();
+    if (photos.length) {
+      // 맨 끝 단락명(교육 현장 사진)은 사진과 같은 쪽에 붙여 둠
+      const last = /^<div class="ph-h"/.test(out[out.length - 1] || '') ? out.pop() : '';
+      out.push(`<div class="ph-photos">${last}<div class="ph-photo-grid">${photos.map((src, i) => `<figure><img src="${src}" alt="교육 현장 사진 ${i + 1}"><figcaption>교육 현장 사진 ${i + 1}</figcaption></figure>`).join('')}</div></div>`);
+    }
+    return `<div class="official-doc-sheet plan-hwp hwp-report">${out.join('')}</div>`;
   }
 
   // A4 한 장(너비 794px)을 미리보기 칸 너비에 맞춰 축소
@@ -1183,7 +1300,11 @@
     const box = container.querySelector('#rep-paper'); if (!box) return;
     box.firstElementChild.style.zoom = Math.max(0.3, Math.min(1, box.clientWidth / 794));
   }
-  window.addEventListener('resize', () => { const v = document.querySelector('#rep-paper'); if (v) fitReportPreview(document); });
+  window.addEventListener('resize', () => {
+    if (!document.querySelector('#rep-paper')) return;
+    fitReportPreview(document);
+    document.querySelectorAll('.rep-ta').forEach((el) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; });
+  });
 
   /* =========================================================================
    * 워크스페이스 이벤트 바인딩 & 신규 교육 등록 모달
@@ -1203,7 +1324,13 @@
 
     // 생성형 AI 연동 (만족도 의견 요약 · 결과보고서 초안)
     container.querySelector('#btn-ai-report-draft')?.addEventListener('click', () => {
-      window.AI360AIViews.draftReport(container, summary);
+      const p = getReportPatch();
+      // 세부 의견 · 교육성과가 고치지 않은 그대로면 그 부분만 새 초안으로 바뀌고, 다른 곳에 고친 내용은 유지
+      const cur = reportParts(summary); const lines = splitLines(p.text);
+      const kept = p.text === null || ['notes', 'results'].every((k) => !cur[k] || blockAt(lines, cur[k]) >= 0);
+      if (!kept && !window.confirm('세부 의견 또는 교육성과 부분을 직접 고치셨습니다.\n계속하면 고친 내용이 모두 지워지고 보고서 전체가 새로 작성됩니다. 계속할까요?')) return;
+      Store.saveReportDoc(course.id, p, false); // 다른 곳에 고쳐 둔 내용부터 저장
+      window.AI360AIViews.draftReport(container, Store.getCourseSummary(course.id), kept ? null : { text: null, textBase: null, title: '' });
     });
 
     // v5 단계 전용 탭 · 명부 업로드 · 다음 단계 버튼
@@ -1214,7 +1341,9 @@
 
     container.querySelectorAll('[data-ws-tab]').forEach((t) => {
       t.addEventListener('click', () => {
+        keepReportText();
         activeWorkspaceTab = t.dataset.wsTab;
+        Store.getSession().evidence = ''; lastEvidence = '';
         rerenderCourses(container);
       });
     });
@@ -1343,6 +1472,7 @@
     container.querySelectorAll('[data-roster-sub]').forEach((b) => {
       b.addEventListener('click', () => {
         rosterSubTab = b.dataset.rosterSub;
+        Store.getSession().evidence = ''; lastEvidence = '';
         rerenderCourses(container);
       });
     });
@@ -1385,20 +1515,36 @@
     });
 
     // 결과보고서 탭 이벤트
-    const getReportPatch = () => ({
-      title: container.querySelector('#rep-title')?.value ?? docBundle.report.title,
-      achievements: container.querySelector('#rep-ach')?.value ?? docBundle.report.achievements,
-      implications: container.querySelector('#rep-imp')?.value ?? docBundle.report.implications,
-      futurePlan: container.querySelector('#rep-fut')?.value ?? docBundle.report.futurePlan,
-      photos: docBundle.report.photos.slice(0, 4)
-    });
+    const getReportPatch = () => {
+      const el = container.querySelector('#rep-text');
+      const photos = docBundle.report.photos.slice(0, 4);
+      if (!el) return { photos };
+      const base = reportParts(summary); const text = el.value.trim();
+      if (!text || normReport(text) === normReport(composeReport(base))) return { text: null, textBase: null, title: '', edits: {}, photos };
+      return { text, textBase: base, title: splitLines(text)[0].trim(), edits: {}, photos };
+    };
+
+    keepReportText = () => {
+      const el = container.querySelector('#rep-text');
+      if (el && normReport(el.value) !== normReport(reportText(summary))) Store.saveReportDoc(course.id, getReportPatch(), false);
+    };
 
     // 왼쪽 글을 고치면 오른쪽 한글 서식에 바로 반영
     fitReportPreview(container);
-    ['#rep-title', '#rep-ach', '#rep-imp', '#rep-fut'].forEach((s) => container.querySelector(s)?.addEventListener('input', () => {
-      const v = (id) => container.querySelector(id).value;
-      container.querySelector('#rep-paper .ce-paper-in').innerHTML = buildOfficialReportHTML(summary, { title: v('#rep-title'), achievements: v('#rep-ach'), implications: v('#rep-imp'), futurePlan: v('#rep-fut') });
-    }));
+    const grow = (el) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }; // 글이 잘리지 않게 칸 높이를 내용에 맞춤
+    const repText = container.querySelector('#rep-text');
+    const drawReport = () => {
+      container.querySelector('#rep-paper .ce-paper-in').innerHTML = buildOfficialReportHTML(summary, repText.value);
+      container.querySelector('#rep-reset').hidden = getReportPatch().text === null && !!repText.value.trim();
+    };
+    if (repText) {
+      grow(repText);
+      repText.addEventListener('input', () => { grow(repText); drawReport(); });
+      container.querySelector('#rep-reset').addEventListener('click', () => {
+        if (!window.confirm('고친 내용을 모두 지우고 자동 내용으로 되돌릴까요?')) return;
+        repText.value = composeReport(reportParts(summary)); grow(repText); drawReport(); repText.focus();
+      });
+    }
 
     container.querySelector('#btn-save-report')?.addEventListener('click', () => {
       Store.saveReportDoc(course.id, getReportPatch(), false);

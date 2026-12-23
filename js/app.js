@@ -291,7 +291,7 @@
     // 메뉴 클릭 이벤트
     navEl.querySelectorAll('[data-side-menu]').forEach((b) => {
       b.addEventListener('click', () => {
-        Store.setActiveMenu(b.dataset.sideMenu);
+        Store.setActiveMenu(b.dataset.sideMenu, window.AI360Flow.firstPatch(b.dataset.sideMenu));
         closeSidebar();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
@@ -356,7 +356,7 @@
         </div>`;
     el.querySelectorAll('[data-top-menu]').forEach((b) => {
       b.addEventListener('click', () => {
-        Store.setActiveMenu(b.dataset.topMenu);
+        Store.setActiveMenu(b.dataset.topMenu, window.AI360Flow.firstPatch(b.dataset.topMenu));
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
@@ -437,7 +437,7 @@
           Store.setViewMode('personal');
           showToast('나의 화면(교육생)으로 전환했습니다.', 'info');
         } else {
-          Store.setActiveMenu(tabId);
+          Store.setActiveMenu(tabId, window.AI360Flow.firstPatch(tabId));
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       });
@@ -1661,7 +1661,7 @@ ${(() => { const G = window.AI360Loop.growth(); return G ? `○ [역량 변화] 
   /* 브라우저 「뒤로 · 앞으로」 — 화면을 옮길 때마다 이동 기록을 남기고, 되돌아오면 그때의 화면 · 권한 · 스크롤 위치를 복원 */
   const NAV_TAB = { 'admin-analysis': 'analysisTab', 'admin-annual': 'annualTab', 'admin-settings': 'settingsTab', 'admin-home': 'wsTab' };
   let navKey = ''; let navTimer = null; let navY = 0; let navRestoring = false;
-  const navKeyOf = (s) => [s.role, s.viewMode, s.activeMenu, s[NAV_TAB[s.activeMenu]] || '', s.activeMenu === 'admin-work' ? (s.workStep || '') : ''].join('|');
+  const navKeyOf = (s) => [s.role, s.viewMode, s.activeMenu, s[NAV_TAB[s.activeMenu]] || '', s.activeMenu === 'admin-work' ? `${s.workStep || ''}/${s.evidence ? `${s.selectedCourseId}/${s.evidence}` : ''}` : ''].join('|');
   function trackNav() {
     if (navTimer) return;
     const y = navY; // 옮기기 직전의 스크롤 위치

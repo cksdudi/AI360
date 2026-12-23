@@ -181,17 +181,32 @@
         </div>
       </div>
 
+      <div class="home-top">
       <div class="home-brief">
         <div class="home-brief-kicker">🤖 AI 업무 브리핑 <span>${dt.getMonth() + 1}월 ${dt.getDate()}일 (${wk})</span></div>
-        <p>진행 중인 교육 <b>${active.length}건</b> · 지금 처리 <b class="r">${red}건</b> · 확인 필요 <b class="a">${todos.length - red}건</b>${todos.length ? '' : ' — 밀린 일이 없습니다 👍'}</p>
+        <div class="home-stats">
+          <div class="home-stat s-on"><i aria-hidden="true">🎓</i><span>진행 중인 교육</span><b>${active.length}<small>건</small></b></div>
+          <div class="home-stat s-red"><i aria-hidden="true">🔔</i><span>지금 처리</span><b>${red}<small>건</small></b></div>
+          <div class="home-stat s-amb"><i aria-hidden="true">🔎</i><span>확인 필요</span><b>${todos.length - red}<small>건</small></b></div>
+        </div>
+        ${todos.length ? '' : '<p>밀린 일이 없습니다 👍</p>'}
       </div>
 
-      <div class="card mb-16">
+      <div class="card home-todo-card">
         <div class="card-header"><h3 class="mb-0">지금 처리할 일</h3><span class="text-muted">${todos.length}건</span></div>
         <div class="home-todos">
           ${todos.slice(0, 3).map(row).join('') || '<p class="text-muted p-12">밀린 일이 없습니다.</p>'}
         </div>
         ${todos.length > 3 ? `<details class="home-more"><summary>나머지 ${todos.length - 3}건 더 보기</summary><div class="home-todos">${todos.slice(3).map((t, i) => row(t, i + 3)).join('')}</div></details>` : ''}
+      </div>
+
+      <div class="home-side">
+        <img class="home-art" src="assets/home-today.webp?v=3" width="1248" height="832" alt="오늘의 할 일 — 교육 운영 및 관리, 콘텐츠 업데이트, 안내 및 홍보, 성과 점검. 오늘도 교육으로 더 나은 내일을 만들어가요!">
+      <div class="card home-ask-card">
+        <h3 class="mb-8">🤖 말로 시켜 보세요</h3>
+        <div class="asst-chips">${((A && A.SUGGEST) || []).slice(0, 6).map((c) => `<button class="asst-chip" data-home-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      </div>
+      </div>
       </div>
 
       <div class="card mb-16">
@@ -216,11 +231,6 @@
       </div>
 
       ${annualLineHTML()}
-
-      <div class="card">
-        <h3 class="mb-8">🤖 말로 시켜 보세요 <small class="text-muted">— 화면 오른쪽 아래 🤖 버튼은 어느 화면에서나 열립니다</small></h3>
-        <div class="asst-chips">${((A && A.SUGGEST) || []).slice(0, 6).map((c) => `<button class="asst-chip" data-home-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-      </div>
     `;
 
     container.querySelectorAll('[data-home-go]').forEach((b) => b.addEventListener('click', (e) => {

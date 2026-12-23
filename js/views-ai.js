@@ -1749,10 +1749,10 @@
   /* =========================================================================
    * [교육 워크스페이스 연동] 결과보고서 AI 초안
    * ========================================================================= */
-  async function draftReport(container, summary) {
+  async function draftReport(container, summary, extra) {
     const btn = container.querySelector('#btn-ai-report-draft');
     if (btn) { btn.disabled = true; btn.textContent = '🤖 AI 초안 작성 중…'; }
-    const typed = () => ['#rep-ach', '#rep-imp', '#rep-fut'].map((s) => container.querySelector(s)?.value || '').join('|');
+    const typed = () => [...container.querySelectorAll('.rep-ta')].map((el) => el.value).join('|');
     const before = typed();
     const best = summary.satItemAvgs.slice().sort((a, b) => b.avg - a.avg)[0];
     const ctx = {
@@ -1772,7 +1772,7 @@
     };
     const r = await AI.run('report_draft', ctx);
     // 초안을 기다리는 동안 직접 고친 내용은 덮어쓰지 않음
-    if (Store.getSession().selectedCourseId === summary.course.id && container.querySelector('#rep-ach') && typed() !== before) {
+    if (Store.getSession().selectedCourseId === summary.course.id && container.querySelector('#rep-text') && typed() !== before) {
       if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '🤖 AI 초안 다시 작성'; }
       showToast('작성을 기다리는 동안 직접 고친 내용이 있어 AI 초안을 넣지 않았습니다. 필요하면 저장 후 [AI 초안 다시 작성]을 누르세요.', 'warning');
       return;
@@ -1783,6 +1783,10 @@
       implications: p.implications || summary.docBundle.report.implications,
       futurePlan: p.futurePlan || summary.docBundle.report.futurePlan
     };
+    // 새 초안이 들어가는 두 칸은 이전에 고친 내용을 비우고, 나머지 칸에 고쳐 둔 내용은 유지
+    const nowEdits = Object.assign({}, summary.docBundle.report.edits); delete nowEdits.notes; delete nowEdits.results;
+    patch.edits = nowEdits;
+    Object.assign(patch, extra || {});
     Store.saveReportDoc(summary.course.id, patch);
     showToast(`결과보고서 초안이 ${r.mode === 'llm' ? 'LLM(' + r.model + ')' : '내장 엔진'}으로 작성되었습니다. 검토 후 저장하세요.`, r.warning ? 'warning' : 'success');
   }
@@ -1930,7 +1934,9 @@
     const wrap = document.createElement('div');
     wrap.innerHTML = studentCoachBannerHTML(profile);
     const el = wrap.firstElementChild;
-    if (head && head.parentNode) head.parentNode.insertBefore(el, head.nextSibling);
+    const top = container.querySelector('.my-top-main');
+    if (top) top.insertBefore(el, top.querySelector('.kpi-grid'));
+    else if (head && head.parentNode) head.parentNode.insertBefore(el, head.nextSibling);
     else container.prepend(el);
     el.querySelector('[data-goto-coach]').addEventListener('click', () => Store.setActiveMenu('student-ai-coach'));
   }

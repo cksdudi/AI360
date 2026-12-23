@@ -37,3 +37,12 @@
 - 2026-12-23: 「전체 강의」 목록에서 교육명 클릭 = 교육 정보 수정 창, 오른쪽 버튼 = [다음](진행 화면 이동)으로 서로 바꿈.
 - 2026-12-23: 수정 창의 교육계획서 초안 오른쪽에 한글 서식 미리보기(#ce-paper, planSheetHTML) 추가. 글을 고치면 바로 반영, 계획서가 있으면 창 너비 1180px.
 - 2026-12-23: 결과보고서를 한글 서식(교육명·교육개요·교육결과·교육성과 및 향후 계획·현장 사진)으로 변경(views-admin.js buildOfficialReportHTML, .hwp-report). 입력하면 미리보기 즉시 반영. 한글 서식 문서 인쇄 여백은 app.js printA4Document가 @page 25mm로 지정. AI 초안에서 신청·수료·만족도 수치 문장 제외(자동 표시).
+- 2026-12-24: 결과보고서 왼쪽 입력칸을 보고서와 같은 순서·문장으로 재구성(views-admin.js reportAuto·reportEditorHTML). 자동 문장 위에 고친 칸만 report.edits{name,when,place,ins,join,sat,notes,results}로 저장, [자동 내용으로] 되돌리기 가능. AI 초안은 notes·results만 갱신.
+- 2026-12-24: 주 메뉴(상단·사이드·모바일 하단) 클릭 시 항상 첫 탭으로 열림(flow-config.js FIRST·firstPatch). SUBTABS 순서를 바꾸면 FIRST도 함께 고칠 것.
+- 2026-12-24: 결과보고서 왼쪽 입력칸을 글 전체 편집칸 하나(#rep-text)로 합침 — 제목·단락명까지 수정 가능. 저장은 report.text + report.textBase(고칠 당시 자동 값), 손대지 않은 수치는 reportText()가 최신 값으로 갱신. report.edits는 예전 저장본 호환용. 마무리 단계 교육 목록에 신청·출석수료·만족도 표시(.cs-split.has-stats).
+- 2026-12-24: 홈 화면 꾸밈 — 브리핑을 숫자 카드 3개로, 오른쪽에 사용자 제공 그림(assets/home-today.webp)과 업무비서 예시 배치(views-flow.js renderHome, growth.css .home-top).
+- 2026-12-24: 마무리 목록의 신청·출석수료·만족도 숫자 클릭 → 근거 화면(신청자/수료자 명단, 만족도 결과). session.evidence('enrolled'|'completed'|'satisfaction'), 더보기에 「신청 · 출석 명단」 추가, 마무리 상세 상단 숫자 상자 삭제.
+- 2026-12-24: 결과보고서 기본 양식에서 「□ 교육개요」 단락명을 빼고 일시·장소·강사명을 교육명 바로 아래에 배치(composeReport).
+- 2026-12-24: 교육생 「나의 홈」 상단에 그림(assets/my-growth.webp) 배치, 점수 카드 4개는 2줄로(views-student.js .my-top). 그림은 사용자 승인 후에만 추가.
+- 2026-12-24: 홈·나의 홈 그림을 남녀 직원이 나오는 수채화풍으로 교체. 같은 이름으로 그림을 바꿀 때는 img 주소의 ?v= 숫자를 올릴 것.
+- 2026-12-24: 나의 홈 점수 카드 4개를 한 줄로, 그림은 오른쪽에 작게(제목 줄부터 차지) — 역량 게이지가 첫 화면에 보이도록. 그림 2종 다시 교체(?v=3).

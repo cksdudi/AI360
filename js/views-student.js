@@ -145,6 +145,9 @@
     const answeredOpenRound = openRound && profile.myAssessments.some((a) => a.roundId === openRound.id);
 
     container.innerHTML = `
+      <!-- 왼쪽: 제목 + AI 코치 안내 + KPI 4종 / 오른쪽: 그림 -->
+      <div class="my-top">
+      <div class="my-top-main">
       <div class="page-head">
         <div>
           <span class="section-eyebrow">나의 AI 현황</span>
@@ -193,6 +196,10 @@
           </div>
           <div class="kpi-sub">${esc(reqLine(emp))}</div>
         </div>
+      </div>
+
+      </div>
+      <img class="home-art my-art" src="assets/my-growth.webp?v=3" width="1248" height="832" alt="오늘도 한 걸음 성장! — AI 기초, AI 활용, AI 심화, AI 리더 책 계단을 오르는 두 직원과 응원하는 AI 로봇">
       </div>
 
       <!-- 시각화 3종: 게이지 / 7축 레이더 / 회차별 성장 그래프 -->

@@ -78,8 +78,8 @@
     'edu-plan': ['admin-work', { workStep: 'edu-plan' }],
     'edu-demand': ['admin-work', { workStep: 'edu-demand' }],
     'edu-attend': ['admin-work', { workStep: 'edu-attend' }],
-    'edu-satisfaction': ['admin-work', { workStep: 'edu-report', wsTab: 'satisfaction' }],
-    'edu-report': ['admin-work', { workStep: 'edu-report' }],
+    'edu-satisfaction': ['admin-work', { workStep: 'edu-report', evidence: '', wsTab: 'satisfaction' }],
+    'edu-report': ['admin-work', { workStep: 'edu-report', evidence: '' }],
     'edu-materials': ['admin-work', { workStep: 'edu-demand', wsTab: 'materials' }],
     'admin-esaram': ['admin-settings', { settingsTab: 'esaram' }],
     'admin-roster': ['admin-settings', { settingsTab: 'roster' }],
@@ -98,6 +98,15 @@
   // 날짜에 따른 상태 자동 전환 (신청 중 → 교육 당일 → 마무리 중). 끄려면 false
   const AUTO_STATUS = true;
 
+  // 주 메뉴를 직접 눌렀을 때는 마지막에 보던 탭이 아니라 항상 그 메뉴의 첫 화면을 엶
+  const FIRST = {
+    'admin-work': { workStep: 'edu-plan' },
+    'admin-analysis': { analysisTab: 'edu' },
+    'admin-annual': { annualTab: 'round' },
+    'admin-settings': { settingsTab: 'roster' }
+  };
+  const firstPatch = (menuId) => (FIRST[menuId] ? Object.assign({}, FIRST[menuId]) : null);
+
   function resolve(menuId, patch) {
     const hit = LEGACY[menuId];
     if (!hit) return { menu: menuId, patch: patch || null };
@@ -111,7 +120,7 @@
 
   window.AI360Flow = {
     STEPS, ADMIN_MENUS, PERSONAL_MENUS, MANAGER_MENUS, PARENT, LEGACY, STATUS_LABEL, AUTO_STATUS,
-    resolve, stepOfStatus,
+    resolve, firstPatch, stepOfStatus,
     stepById: (id) => STEPS.find((s) => s.id === id) || null,
     stepIndex: (id) => STEPS.findIndex((s) => s.id === id),
     parentOf: (id) => PARENT[id] || id
